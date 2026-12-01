@@ -49,7 +49,16 @@ public final class ShopItemNames {
 
     /** Resolves a persisted definition ID for display without fabricating an Item. */
     public static String label(String itemName, int itemVariant, String fallbackTitle, String language) {
-        String localized = localizedDefinitionName(itemName, itemVariant, language);
+        String localized = TechnicalObjectLocalization.resolve(itemName, language);
+        if (localized != null) return localized;
+        ObjectDefinition object = objectDefinition(itemName, itemVariant);
+        if (object != null) {
+            localized = TechnicalObjectLocalization.resolve(object.name, language);
+            if (localized != null) return localized;
+        }
+        localized = localizedDefinitionName(itemName, itemVariant, language);
+        String resolved = TechnicalObjectLocalization.resolve(localized, language);
+        if (resolved != null) return resolved;
         return localized.isBlank() ? label(itemName, itemVariant, fallbackTitle) : localized;
     }
 

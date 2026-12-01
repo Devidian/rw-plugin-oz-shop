@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+## [0.14.3] - 2026-12-01 | Rising World 0.9.4 compatibility
+
+- Update compatibility for Rising World 0.9.4.
+- Show technical water drops and smoke using the selected game language.
+
+
 ## [0.14.2] - 2026-11-27 | OZ Shop trader and configuration reliability
 
 - Trader outfits still restore after reload. A failed appearance change restores the prior outfit.
