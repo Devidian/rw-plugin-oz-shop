@@ -215,6 +215,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         subtitle.setFontSize(12);
         panel.addChild(subtitle);
         OZUIElement closeButton = new OZUIElement();
+        closeButton.setTextTooltip(I18n.getInstance(OZTools.name).get("tc.btn.close", uiPlayer));
         closeButton.setPivot(Pivot.UpperRight);
         closeButton.style.position.set(Position.Absolute);
         closeButton.style.right.set(18, Unit.Pixel);

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+## [0.14.4] - 2026-12-04 | Localized tooltips
+
+- The shop window close button now displays a German or English tooltip.
+
 ## [0.14.3] - 2026-12-01 | Rising World 0.9.4 compatibility
 
 - Update compatibility for Rising World 0.9.4.
