@@ -1,5 +1,7 @@
 # PLANS.md
 
+- [x] Apply optional OZ Tools UI theme colors to shop UI.
+
 Planning is stored in repository-local docs.
 
 - Active implementation tasks: [docs/active/](docs/active/)

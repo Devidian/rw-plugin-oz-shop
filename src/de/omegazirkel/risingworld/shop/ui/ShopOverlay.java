@@ -121,7 +121,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         this.t = I18n.getInstance(plugin);
         setPivot(Pivot.UpperLeft);
         setSize(100, 100, true);
-        setBackgroundColor(0, 0, 0, 0.4f);
+        setBackgroundColor(ShopTheme.color("shop.backdrop", 0x00000066));
         rebuild();
     }
 
@@ -201,6 +201,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     private void setupHeader() {
         UILabel title = new UILabel(trader == null ? t.get(titleLabelKey, player)
                 : t.get("tc.shop.trader.ui.title", player).replace("PH_TRADER", trader.name()));
+        title.setFontColor(ShopTheme.color("shop.text", 0xFFFFFFFF));
         title.setPivot(Pivot.UpperLeft);
         title.setPosition(24, 18, false);
         title.setFont(Font.DefaultBold);
@@ -209,6 +210,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
 
         UILabel subtitle = new UILabel(trader == null ? t.get(descLabelKey, player)
                 : t.get("tc.shop.trader.ui.subtitle", player));
+        subtitle.setFontColor(ShopTheme.color("shop.text", 0xFFFFFFFF));
         subtitle.setPivot(Pivot.UpperLeft);
         subtitle.setPosition(24, 52, false);
         subtitle.setFont(Font.Default);
@@ -222,10 +224,10 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         closeButton.style.top.set(18, Unit.Pixel);
         closeButton.setSize(34, 34, false);
         closeButton.setBorder(1);
-        closeButton.setBorderColor(0.95f, 0.75f, 0.25f, 0.54f);
+        closeButton.setBorderColor(ShopTheme.color("shop.closeBorder", 0xF2BF3F89));
         closeButton.setBorderEdgeRadius(4, false);
-        closeButton.setBackgroundColor(0.12f, 0.10f, 0.08f, 0.9f);
-        closeButton.setHoverBackgroundColor(0x611F1AF2);
+        closeButton.setBackgroundColor(ShopTheme.color("shop.closeBackground", 0x1E1914E5));
+        closeButton.setHoverBackgroundColor(ShopTheme.color("shop.closeHover", 0x611F1AF2));
         closeButton.setClickable(true);
         closeButton.setClickAction(event -> close());
         UILabel closeLabel = label("X", 18, Font.DefaultBold);
@@ -244,8 +246,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         OZUIElement entry = new OZUIElement();
         entry.setPivot(Pivot.UpperRight); entry.style.position.set(Position.Absolute);
         entry.style.right.set(60, Unit.Pixel); entry.style.top.set(18, Unit.Pixel); entry.setSize(270, 34, false);
-        entry.setBackgroundColor(0.08f, 0.08f, 0.08f, 0.55f); entry.setBorder(1);
-        entry.setBorderColor(0.95f, 0.75f, 0.25f, 0.48f); entry.setBorderEdgeRadius(4, false);
+        entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C)); entry.setBorder(1);
+        entry.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A)); entry.setBorderEdgeRadius(4, false);
         countdown.setPivot(Pivot.MiddleCenter); countdown.setPosition(50, 50, true); countdown.setSize(100, 100, true);
         countdown.setTextAlign(TextAnchor.MiddleCenter); entry.addChild(countdown); panel.addChild(entry);
         if (player.isAdmin()) {
@@ -314,17 +316,17 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             rebuild();
         });
         if ((tab == Tab.ADMIN || tab == Tab.ZONE) && activeTab == tab) {
-            button.setBackgroundColor(0.19f, 0.10f, 0.03f, 0.92f);
-            button.setBorderColor(1.0f, 0.48f, 0.12f, 0.86f);
+            button.setBackgroundColor(ShopTheme.color("shop.adminTabActive", 0x301907EA));
+            button.setBorderColor(ShopTheme.color("shop.adminTabActiveBorder", 0xFF7A1EDB));
         } else if (tab == Tab.ADMIN || tab == Tab.ZONE) {
-            button.setBackgroundColor(0.16f, 0.07f, 0.03f, 0.58f);
-            button.setBorderColor(1.0f, 0.48f, 0.12f, 0.42f);
+            button.setBackgroundColor(ShopTheme.color("shop.adminTabInactive", 0x28110793));
+            button.setBorderColor(ShopTheme.color("shop.adminTabInactiveBorder", 0xFF7A1E6B));
         } else if (activeTab == tab) {
-            button.setBackgroundColor(0.08f, 0.08f, 0.08f, 0.84f);
-            button.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f);
+            button.setBackgroundColor(ShopTheme.color("shop.tabActive", 0x141414D6));
+            button.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC));
         } else {
-            button.setBackgroundColor(0.10f, 0.10f, 0.10f, 0.38f);
-            button.setBorderColor(0.95f, 0.75f, 0.25f, 0.24f);
+            button.setBackgroundColor(ShopTheme.color("shop.tabInactive", 0x19191960));
+            button.setBorderColor(ShopTheme.color("shop.tabInactiveBorder", 0xF2BF3F3D));
         }
         UILabel label = label(text, 15, Font.DefaultBold);
         label.setPivot(Pivot.MiddleCenter);
@@ -341,9 +343,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         body.setPosition(24, 124, false);
         body.style.width.set(96, Unit.Percent);
         body.style.height.set(BODY_HEIGHT, Unit.Pixel);
-        body.setBackgroundColor(0.08f, 0.08f, 0.08f, 0.55f);
+        body.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
         body.setBorder(1);
-        body.setBorderColor(0.95f, 0.75f, 0.25f, 0.48f);
+        body.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
         body.setBorderEdgeRadius(4, false);
         panel.addChild(body);
 
@@ -414,9 +416,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         entry.setSize(factionAccount ? 222 : 184, 24, false);
         entry.style.marginRight.set(8);
         entry.style.marginTop.set(2);
-        entry.setBackgroundColor(0.08f, 0.08f, 0.08f, 0.55f);
+        entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
         entry.setBorder(1);
-        entry.setBorderColor(0.95f, 0.75f, 0.25f, 0.48f);
+        entry.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
         entry.setBorderEdgeRadius(4, false);
 
         UILabel account = label(t.get(factionAccount ? "tc.shop.trader.ui.faction.account.label"
@@ -431,7 +433,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         amount.setPivot(Pivot.UpperRight);
         amount.setPosition(factionAccount ? 214 : 176, 3, false);
         amount.setSize(72, 18, false);
-        amount.setFontColor(0xF2C766FF);
+        amount.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         amount.setTextAlign(TextAnchor.MiddleRight);
         entry.addChild(amount);
         bar.addChild(entry);
@@ -445,9 +447,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         entry.style.height.set(24, Unit.Pixel);
         entry.style.marginLeft.set(8);
         entry.style.marginTop.set(2);
-        entry.setBackgroundColor(0.08f, 0.08f, 0.08f, 0.55f);
+        entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
         entry.setBorder(1);
-        entry.setBorderColor(0.95f, 0.75f, 0.25f, 0.48f);
+        entry.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
         entry.setBorderEdgeRadius(4, false);
 
         TextureAsset iconAsset = currency.iconKey().isBlank() ? AssetManager.getIcon(player, "coin-default")
@@ -467,7 +469,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         amount.setPivot(Pivot.UpperLeft);
         amount.setPosition(28, 3, false);
         amount.setSize(70, 18, false);
-        amount.setFontColor(0xF2C766FF);
+        amount.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         amount.setTextAlign(TextAnchor.MiddleLeft);
         entry.addChild(amount);
         return entry;
@@ -570,7 +572,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         scroll.style.paddingBottom.set(6);
         scroll.style.borderBottomWidth.set(1);
         scroll.style.borderTopWidth.set(1);
-        scroll.setBorderColor(0.95f, 0.75f, 0.25f, 0.48f);
+        scroll.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
 
         OZUIElement wrapper = new OZUIElement();
         wrapper.setPivot(Pivot.UpperLeft);
@@ -648,7 +650,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         inventoryOnly.setPosition(544, 8, false);
         inventoryOnly.setSize(220, 30, false);
         if (systemOffersInInventoryOnly) {
-            inventoryOnly.setBackgroundColor(0.12f, 0.40f, 0.16f, 0.96f);
+            inventoryOnly.setBackgroundColor(ShopTheme.color("shop.inventoryFilterActive", 0x1E6628F4));
         }
         body.addChild(inventoryOnly);
         if (hasEditableOfferFile()) {
@@ -672,9 +674,11 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         card.style.marginTop.set(6);
         card.style.marginBottom.set(10);
         card.setPadding(12);
-        card.setBackgroundColor(selected ? 0.18f : 0.10f, selected ? 0.15f : 0.09f, selected ? 0.10f : 0.08f, 0.94f);
+        card.setBackgroundColor(selected
+                ? ShopTheme.color("shop.cardSelectedBackground", 0x2D2619EF) : ShopTheme.color("shop.cardNormalBackground", 0x191614EF));
         card.setBorder(selected ? 2 : 1);
-        card.setBorderColor(0.95f, 0.75f, 0.25f, selected ? 0.9f : 0.42f);
+        card.setBorderColor(selected
+                ? ShopTheme.color("shop.cardSelectedBorder", 0xF2BF3FE5) : ShopTheme.color("shop.cardBorder", 0xF2BF3F6B));
         card.setBorderEdgeRadius(6, false);
         card.setClickable(true);
 
@@ -695,14 +699,14 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         stock.setPivot(Pivot.UpperLeft);
         stock.setPosition(58, 54, false);
         stock.setSize(172, 20, false);
-        stock.setFontColor(0xC8C0B2FF);
+        stock.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         card.addChild(stock);
 
         UILabel mode = label(stockModeLabel(displayOffer.getStockMode()), 11, Font.Default);
         mode.setPivot(Pivot.UpperLeft);
         mode.setPosition(58, 72, false);
         mode.setSize(172, 18, false);
-        mode.setFontColor(0xAFA89AFF);
+        mode.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
         card.addChild(mode);
 
         if (displayOffer.usesPlayerSellLimits()) {
@@ -710,7 +714,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             limits.setPivot(Pivot.UpperLeft);
             limits.setPosition(58, 90, false);
             limits.setSize(172, 18, false);
-            limits.setFontColor(0xAFA89AFF);
+            limits.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
             card.addChild(limits);
         }
 
@@ -721,7 +725,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             buyPrice.setPivot(Pivot.UpperLeft);
             buyPrice.setPosition(12, priceY, false);
             buyPrice.setSize(220, 22, false);
-            buyPrice.setFontColor(0xF2C766FF);
+            buyPrice.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
             card.addChild(buyPrice);
             priceY += 24;
         }
@@ -732,7 +736,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             sellPrice.setPivot(Pivot.UpperLeft);
             sellPrice.setPosition(12, priceY, false);
             sellPrice.setSize(220, 22, false);
-            sellPrice.setFontColor(0x9FE2A0FF);
+            sellPrice.setFontColor(ShopTheme.color("shop.textPositive", 0x9FE2A0FF));
             card.addChild(sellPrice);
         }
 
@@ -766,7 +770,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         options.style.width.set(100, Unit.Percent);
         options.style.height.set(SYSTEM_OPTIONS_HEIGHT, Unit.Pixel);
         options.setPadding(12);
-        options.setBackgroundColor(0.06f, 0.06f, 0.05f, 0.92f);
+        options.setBackgroundColor(ShopTheme.color("shop.optionsBackground", 0x0F0F0CEA));
         // options.setBorder(1);
         // options.setBorderColor(0.95f, 0.75f, 0.25f, 0.34f);
         // options.setBorderEdgeRadius(4, false);
@@ -827,7 +831,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         stock.setPivot(Pivot.UpperLeft);
         stock.setPosition(12, 36, false);
         stock.setSize(260, 20, false);
-        stock.setFontColor(0xC8C0B2FF);
+        stock.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         options.addChild(stock);
 
         UILabel mode = label(t.get("tc.shop.ui.stock.mode", player)
@@ -835,7 +839,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         mode.setPivot(Pivot.UpperLeft);
         mode.setPosition(12, 56, false);
         mode.setSize(260, 18, false);
-        mode.setFontColor(0xAFA89AFF);
+        mode.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
         options.addChild(mode);
 
         if (effectiveOffer.usesPlayerSellLimits() || player.isAdmin()) {
@@ -844,7 +848,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             limits.setPivot(Pivot.UpperLeft);
             limits.setPosition(12, 76, false);
             limits.setSize(260, 18, false);
-            limits.setFontColor(0xAFA89AFF);
+            limits.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
             options.addChild(limits);
         }
 
@@ -869,7 +873,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         selectedSystemStatusLabel.setPivot(Pivot.UpperLeft);
         selectedSystemStatusLabel.setPosition(292, 82, false);
         selectedSystemStatusLabel.setSize(440, 18, false);
-        selectedSystemStatusLabel.setFontColor(0xD89272FF);
+        selectedSystemStatusLabel.setFontColor(ShopTheme.color("shop.textNegative", 0xD89272FF));
         selectedSystemStatusLabel.setTextWrap(true);
         options.addChild(selectedSystemStatusLabel);
 
@@ -902,7 +906,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         inventory.setPivot(Pivot.UpperLeft);
         inventory.setPosition(292, 52, false);
         inventory.setSize(160, 22, false);
-        inventory.setFontColor(0xC8C0B2FF);
+        inventory.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         options.addChild(inventory);
 
         selectedSystemBuyPreviewLabel = label(
@@ -911,7 +915,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         selectedSystemBuyPreviewLabel.setPivot(Pivot.UpperLeft);
         selectedSystemBuyPreviewLabel.setPosition(592, 17, false);
         selectedSystemBuyPreviewLabel.setSize(160, 20, false);
-        selectedSystemBuyPreviewLabel.setFontColor(0xF2C766FF);
+        selectedSystemBuyPreviewLabel.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         options.addChild(selectedSystemBuyPreviewLabel);
 
         selectedSystemSellPreviewLabel = label(
@@ -920,7 +924,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         selectedSystemSellPreviewLabel.setPivot(Pivot.UpperLeft);
         selectedSystemSellPreviewLabel.setPosition(592, 57, false);
         selectedSystemSellPreviewLabel.setSize(160, 20, false);
-        selectedSystemSellPreviewLabel.setFontColor(0x9FE2A0FF);
+        selectedSystemSellPreviewLabel.setFontColor(ShopTheme.color("shop.textPositive", 0x9FE2A0FF));
         options.addChild(selectedSystemSellPreviewLabel);
 
         if (effectiveOffer.canPlayerSellToSystem()) {
@@ -943,7 +947,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         heading.setPivot(Pivot.UpperLeft);
         heading.setPosition(x, 6, false);
         heading.setSize(260, 18, false);
-        heading.setFontColor(0xF2C766FF);
+        heading.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         options.addChild(heading);
 
         addAdminEconomyLine(options, x, 28, t.get("tc.shop.ui.admin.stocks", player)
@@ -1019,8 +1023,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private void showSimpleConfirmation(String titleText, String content, String confirmText, Runnable confirm, boolean danger) {
-        OZUIElement blocker = new OZUIElement(); blocker.setPivot(Pivot.UpperLeft); blocker.setPosition(0, 0, true); blocker.setSize(100, 100, true); blocker.setBackgroundColor(0, 0, 0, 0.54f); blocker.setClickable(true);
-        OZUIElement dialog = new OZUIElement(); dialog.setPivot(Pivot.MiddleCenter); dialog.setPosition(50, 50, true); dialog.setSize(500, 210, false); dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f); dialog.setBorder(1); dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f); dialog.setBorderEdgeRadius(6, false);
+        OZUIElement blocker = new OZUIElement(); blocker.setPivot(Pivot.UpperLeft); blocker.setPosition(0, 0, true); blocker.setSize(100, 100, true); blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089)); blocker.setClickable(true);
+        OZUIElement dialog = new OZUIElement(); dialog.setPivot(Pivot.MiddleCenter); dialog.setPosition(50, 50, true); dialog.setSize(500, 210, false); dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9)); dialog.setBorder(1); dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC)); dialog.setBorderEdgeRadius(6, false);
         UILabel title = label(titleText, 20, Font.DefaultBold); title.setPivot(Pivot.UpperLeft); title.setPosition(18, 16, false); title.setSize(464, 28, false); dialog.addChild(title);
         UILabel text = label(content, 14, Font.Default); text.setPivot(Pivot.UpperLeft); text.setPosition(18, 56, false); text.setSize(464, 88, false); text.setTextWrap(true); dialog.addChild(text);
         UIElement cancel = AdvancedButtonFactory.cancel(t.get("tc.btn.cancel", player), event -> panel.removeChild(blocker)); cancel.setPivot(Pivot.LowerLeft); cancel.setPosition(18, 192, false); cancel.setSize(150, 30, false); dialog.addChild(cancel);
@@ -1030,10 +1034,10 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
 
     private void showOfferEditor(ShopOffer offer) {
         OZUIElement blocker = new OZUIElement(); blocker.setPivot(Pivot.UpperLeft); blocker.setPosition(0, 0, true);
-        blocker.setSize(100, 100, true); blocker.setBackgroundColor(0, 0, 0, 0.54f); blocker.setClickable(true);
+        blocker.setSize(100, 100, true); blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089)); blocker.setClickable(true);
         OZUIElement dialog = new OZUIElement(); dialog.setPivot(Pivot.MiddleCenter); dialog.setPosition(50, 50, true);
-        dialog.setSize(690, 610, false); dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f); dialog.setBorder(1);
-        dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f); dialog.setBorderEdgeRadius(6, false);
+        dialog.setSize(690, 610, false); dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9)); dialog.setBorder(1);
+        dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC)); dialog.setBorderEdgeRadius(6, false);
         UILabel title = label(t.get("tc.shop.editor.edit", player) + ": " + offerTitle(offer), 18, Font.DefaultBold);
         title.setPivot(Pivot.UpperLeft); title.setPosition(18, 14, false); title.setSize(650, 26, false); dialog.addChild(title);
         Map<String, UITextField> fields = new LinkedHashMap<>();
@@ -1055,7 +1059,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         }
         UILabel readonly = label(t.get("tc.shop.editor.readonly", player).replace("PH_ID", offer.getId()).replace("PH_ITEM", offer.getItemName()).replace("PH_VARIANT", String.valueOf(offer.getItemVariant())), 11, Font.Default);
         readonly.setPivot(Pivot.UpperLeft); readonly.setPosition(18, 500, false); readonly.setSize(650, 28, false); readonly.setTextWrap(true); dialog.addChild(readonly);
-        UILabel context = label(editorContext(), 11, Font.Default); context.setPivot(Pivot.UpperLeft); context.setPosition(18, 536, false); context.setSize(650, 24, false); context.setTextWrap(true); context.setFontColor(0xC8C0B2FF); dialog.addChild(context);
+        UILabel context = label(editorContext(), 11, Font.Default); context.setPivot(Pivot.UpperLeft); context.setPosition(18, 536, false); context.setSize(650, 24, false); context.setTextWrap(true); context.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF)); dialog.addChild(context);
         UIElement cancel = AdvancedButtonFactory.cancel(t.get("tc.btn.cancel", player), event -> panel.removeChild(blocker)); cancel.setPivot(Pivot.LowerLeft); cancel.setPosition(18, 590, false); cancel.setSize(150, 30, false); dialog.addChild(cancel);
         Dropdown selectedMode = modeDropdown;
         UIElement save = AdvancedButtonFactory.ok(t.get("tc.shop.ui.save", player), event -> collectEditorFields(fields, new LinkedHashMap<>(), keys, 0, values -> {
@@ -1107,7 +1111,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         label.setPivot(Pivot.UpperLeft);
         label.setPosition(x, y, false);
         label.setSize(280, 16, false);
-        label.setFontColor(0xC8C0B2FF);
+        label.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         options.addChild(label);
     }
 
@@ -1116,16 +1120,16 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         blocker.setPivot(Pivot.UpperLeft);
         blocker.setPosition(0, 0, true);
         blocker.setSize(100, 100, true);
-        blocker.setBackgroundColor(0, 0, 0, 0.54f);
+        blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089));
         blocker.setClickable(true);
 
         OZUIElement dialog = new OZUIElement();
         dialog.setPivot(Pivot.MiddleCenter);
         dialog.setPosition(50, 50, true);
         dialog.setSize(440, 210, false);
-        dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f);
+        dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9));
         dialog.setBorder(1);
-        dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f);
+        dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC));
         dialog.setBorderEdgeRadius(6, false);
 
         UILabel title = label(t.get("tc.shop.ui.admin.reset.confirm.title", player), 20, Font.DefaultBold);
@@ -1188,9 +1192,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         card.style.marginTop.set(6);
         card.style.marginBottom.set(10);
         card.setPadding(12);
-        card.setBackgroundColor(0.10f, 0.09f, 0.08f, 0.92f);
+        card.setBackgroundColor(ShopTheme.color("shop.cardBackground", 0x191614EA));
         card.setBorder(1);
-        card.setBorderColor(0.95f, 0.75f, 0.25f, 0.42f);
+        card.setBorderColor(ShopTheme.color("shop.cardBorder", 0xF2BF3F6B));
         card.setBorderEdgeRadius(6, false);
 
         OZUIElement icon = offerIcon(offer);
@@ -1208,14 +1212,14 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         source.setPivot(Pivot.UpperLeft);
         source.setPosition(58, 50, false);
         source.setSize(185, 22, false);
-        source.setFontColor(0xC8C0B2FF);
+        source.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         card.addChild(source);
 
         UILabel description = label(offer.getDescription(player), 12, Font.Default);
         description.setPivot(Pivot.UpperLeft);
         description.setPosition(12, 76, false);
         description.setSize(232, 34, false);
-        description.setFontColor(0xD8D0C0FF);
+        description.setFontColor(ShopTheme.color("shop.textDescription", 0xD8D0C0FF));
         description.setTextWrap(true);
         description.setTextAlign(TextAnchor.UpperLeft);
         card.addChild(description);
@@ -1224,7 +1228,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         price.setPivot(Pivot.LowerLeft);
         price.setPosition(12, 148, false);
         price.setSize(128, 26, false);
-        price.setFontColor(0xF2C766FF);
+        price.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         card.addChild(price);
 
         UIElement buy = actionButton(offer, action);
@@ -1454,16 +1458,16 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         blocker.setPivot(Pivot.UpperLeft);
         blocker.setPosition(0, 0, true);
         blocker.setSize(100, 100, true);
-        blocker.setBackgroundColor(0, 0, 0, 0.54f);
+        blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089));
         blocker.setClickable(true);
 
         OZUIElement dialog = new OZUIElement();
         dialog.setPivot(Pivot.MiddleCenter);
         dialog.setPosition(50, 50, true);
         dialog.setSize(760, 440, false);
-        dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f);
+        dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9));
         dialog.setBorder(1);
-        dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f);
+        dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC));
         dialog.setBorderEdgeRadius(6, false);
 
         UILabel title = label(t.get("tc.shop.ui.sell.condition.confirm.title", player), 20, Font.DefaultBold);
@@ -1515,7 +1519,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         total.setPivot(Pivot.UpperLeft);
         total.setPosition(18, 350, false);
         total.setSize(500, 28, false);
-        total.setFontColor(0xF2C766FF);
+        total.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         dialog.addChild(total);
 
         UIElement cancel = AdvancedButtonFactory.cancel(t.get("tc.btn.cancel", player), event -> panel.removeChild(blocker));
@@ -1770,42 +1774,42 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private void styleBuyButton(AdvancedButton button) {
-        button.setBackgroundColor(0.54f, 0.38f, 0.07f, 0.96f);
-        button.setBorderColor(0.95f, 0.75f, 0.25f, 0.62f);
-        button.setHoverBackgroundColor(0xA07016F5);
-        button.setHoverBorderColor(0xF2C766DD);
+        button.setBackgroundColor(ShopTheme.color("shop.buttonGold", 0x896011F4));
+        button.setBorderColor(ShopTheme.color("shop.buttonBorder", 0xF2BF3F9E));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonGoldHover", 0xA07016F5));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonHoverBorder", 0xF2C766DD));
         button.setHoverBorderWidth(1);
     }
 
     private void styleSellButton(AdvancedButton button) {
-        button.setBackgroundColor(0.12f, 0.40f, 0.16f, 0.96f);
-        button.setBorderColor(0.50f, 0.88f, 0.50f, 0.58f);
-        button.setHoverBackgroundColor(0x2B7A35F5);
-        button.setHoverBorderColor(0x9FE2A0DD);
+        button.setBackgroundColor(ShopTheme.color("shop.inventoryFilterActive", 0x1E6628F4));
+        button.setBorderColor(ShopTheme.color("shop.buttonPositiveBorder", 0x7FE07F93));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonPositiveHover", 0x2B7A35F5));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonPositiveHoverBorder", 0x9FE2A0DD));
         button.setHoverBorderWidth(1);
     }
 
     private void styleConditionSellButton(AdvancedButton button) {
-        button.setBackgroundColor(0.54f, 0.30f, 0.06f, 0.96f);
-        button.setBorderColor(0.95f, 0.75f, 0.25f, 0.72f);
-        button.setHoverBackgroundColor(0xA85B10F5);
-        button.setHoverBorderColor(0xF2C766DD);
+        button.setBackgroundColor(ShopTheme.color("shop.buttonOrange", 0x894C0FF4));
+        button.setBorderColor(ShopTheme.color("shop.buttonGoldBorder", 0xF2BF3FB7));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonOrangeHover", 0xA85B10F5));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonHoverBorder", 0xF2C766DD));
         button.setHoverBorderWidth(1);
     }
 
     private void styleDisabledButton(AdvancedButton button) {
-        button.setBackgroundColor(0.10f, 0.10f, 0.10f, 0.45f);
-        button.setBorderColor(0.45f, 0.45f, 0.45f, 0.35f);
-        button.setHoverBackgroundColor(0x1A1A1A73);
-        button.setHoverBorderColor(0x73737359);
+        button.setBackgroundColor(ShopTheme.color("shop.buttonDisabled", 0x19191972));
+        button.setBorderColor(ShopTheme.color("shop.buttonDisabledBorder", 0x72727259));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonDisabledHover", 0x1A1A1A73));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonDisabledHoverBorder", 0x73737359));
         button.setHoverBorderWidth(1);
     }
 
     private void styleResetButton(AdvancedButton button) {
-        button.setBackgroundColor(0.46f, 0.18f, 0.12f, 0.96f);
-        button.setHoverBackgroundColor(0x8A3024F5);
-        button.setBorderColor(0.95f, 0.42f, 0.32f, 0.58f);
-        button.setHoverBorderColor(0xD89272DD);
+        button.setBackgroundColor(ShopTheme.color("shop.buttonNegative", 0x752D1EF4));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonNegativeHover", 0x8A3024F5));
+        button.setBorderColor(ShopTheme.color("shop.buttonNegativeBorder", 0xF26B5193));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonNegativeHoverBorder", 0xD89272DD));
         button.setHoverBorderWidth(1);
     }
 
@@ -1887,10 +1891,11 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private void applySystemCardStyle(OZUIElement card, boolean selected) {
-        card.setBackgroundColor(selected ? 0.18f : 0.10f, selected ? 0.15f : 0.09f,
-                selected ? 0.10f : 0.08f, 0.94f);
+        card.setBackgroundColor(selected
+                ? ShopTheme.color("shop.cardSelectedBackground", 0x2D2619EF) : ShopTheme.color("shop.cardNormalBackground", 0x191614EF));
         card.setBorder(selected ? 2 : 1);
-        card.setBorderColor(0.95f, 0.75f, 0.25f, selected ? 0.9f : 0.42f);
+        card.setBorderColor(selected
+                ? ShopTheme.color("shop.cardSelectedBorder", 0xF2BF3FE5) : ShopTheme.color("shop.cardBorder", 0xF2BF3F6B));
     }
 
     private String sellLimitLabel(ShopOffer offer) {
@@ -1940,10 +1945,11 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     private UITextField textField(String value) {
         UITextField field = new UITextField(value == null ? "" : value);
         field.setReadOnly(false);
-        field.setBackgroundColor(0.02f, 0.02f, 0.02f, 0.78f);
+        field.setBackgroundColor(ShopTheme.color("shop.inputBackground", 0x050505C6));
         field.setBorder(1);
-        field.setBorderColor(0.95f, 0.75f, 0.25f, 0.46f);
+        field.setBorderColor(ShopTheme.color("shop.inputBorder", 0xF2BF3F75));
         field.setBorderEdgeRadius(4, false);
+        field.setFontColor(ShopTheme.color("shop.inputText", 0xFFFFFFFF));
         field.setFontSize(13);
         return field;
     }
@@ -2094,7 +2100,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         label.setPivot(Pivot.UpperLeft);
         label.setPosition(x, y, false);
         label.setSize(320, 22, false);
-        label.setFontColor(0xF2C766FF);
+        label.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         body.addChild(label);
     }
 
@@ -2103,7 +2109,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         label.setPivot(Pivot.UpperLeft);
         label.setPosition(x, y, false);
         label.setSize(560, 22, false);
-        label.setFontColor(0xC8C0B2FF);
+        label.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
         body.addChild(label);
     }
 
@@ -2224,8 +2230,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         button.setBorder(1);
         button.setBorderEdgeRadius(3, false);
         if (zone.getSystemShop() == mode) {
-            button.setBackgroundColor(0.54f, 0.38f, 0.07f, 0.96f);
-            button.setBorderColor(0.95f, 0.75f, 0.25f, 0.72f);
+            button.setBackgroundColor(ShopTheme.color("shop.buttonGold", 0x896011F4));
+            button.setBorderColor(ShopTheme.color("shop.buttonGoldBorder", 0xF2BF3FB7));
         }
         return button;
     }
@@ -2241,8 +2247,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         button.setBorder(1);
         button.setBorderEdgeRadius(3, false);
         if (zone.getPluginShop() == mode) {
-            button.setBackgroundColor(0.54f, 0.38f, 0.07f, 0.96f);
-            button.setBorderColor(0.95f, 0.75f, 0.25f, 0.72f);
+            button.setBackgroundColor(ShopTheme.color("shop.buttonGold", 0x896011F4));
+            button.setBorderColor(ShopTheme.color("shop.buttonGoldBorder", 0xF2BF3FB7));
         }
         return button;
     }
@@ -2378,8 +2384,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         button.setPosition(4, 5, false);
         button.setSize(82, 22, false);
         button.setBorderEdgeRadius(3, false);
-        button.setBackgroundColor(0.78f, 0.16f, 0.12f, 1f);
-        button.setHoverBackgroundColor(0xDD3228FF);
+        button.setBackgroundColor(ShopTheme.color("shop.buttonDelete", 0xC6281EFF));
+        button.setHoverBackgroundColor(ShopTheme.color("shop.buttonDeleteHover", 0xDD3228FF));
         return button;
     }
 
@@ -2392,16 +2398,16 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         blocker.setPivot(Pivot.UpperLeft);
         blocker.setPosition(0, 0, true);
         blocker.setSize(100, 100, true);
-        blocker.setBackgroundColor(0, 0, 0, 0.54f);
+        blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089));
         blocker.setClickable(true);
 
         OZUIElement dialog = new OZUIElement();
         dialog.setPivot(Pivot.MiddleCenter);
         dialog.setPosition(50, 50, true);
         dialog.setSize(420, 190, false);
-        dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f);
+        dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9));
         dialog.setBorder(1);
-        dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f);
+        dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC));
         dialog.setBorderEdgeRadius(6, false);
 
         UILabel title = label(t.get("tc.shop.ui.remove.confirm.title", player), 20, Font.DefaultBold);
@@ -2461,16 +2467,16 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         blocker.setPivot(Pivot.UpperLeft);
         blocker.setPosition(0, 0, true);
         blocker.setSize(100, 100, true);
-        blocker.setBackgroundColor(0, 0, 0, 0.54f);
+        blocker.setBackgroundColor(ShopTheme.color("shop.dialogBackdrop", 0x00000089));
         blocker.setClickable(true);
 
         OZUIElement dialog = new OZUIElement();
         dialog.setPivot(Pivot.MiddleCenter);
         dialog.setPosition(50, 50, true);
         dialog.setSize(460, 200, false);
-        dialog.setBackgroundColor(0.08f, 0.07f, 0.06f, 0.98f);
+        dialog.setBackgroundColor(ShopTheme.color("shop.dialogBackground", 0x14110FF9));
         dialog.setBorder(1);
-        dialog.setBorderColor(0.95f, 0.75f, 0.25f, 0.74f);
+        dialog.setBorderColor(ShopTheme.color("shop.tabActiveBorder", 0xF2BF3FBC));
         dialog.setBorderEdgeRadius(6, false);
 
         UILabel title = label(t.get("tc.shop.ui.zone.reset.confirm.title", player), 20, Font.DefaultBold);
@@ -2524,6 +2530,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
 
     private UILabel label(String text, int fontSize, Font font) {
         UILabel label = new UILabel(text == null ? "" : text);
+        label.setFontColor(ShopTheme.color("shop.text", 0xFFFFFFFF));
         label.setFont(font);
         label.setFontSize(fontSize);
         label.setTextAlign(TextAnchor.MiddleLeft);

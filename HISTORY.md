@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+## [0.14.5] - 2026-12-11 | UI theme support
+
+- Shop cards, controls and balance displays adopt OZ Tools UI themes.
+- Theme colors are provided by OZ Tools 0.34.0 or later. Older versions retain the existing appearance.
+
 ## [0.14.4] - 2026-12-04 | Localized tooltips
 
 - The shop window close button now displays a German or English tooltip.
