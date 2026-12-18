@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+## [0.14.6] - 2026-12-18
+
+- Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
+- Requires Rising World 0.9.4.5 and OZ Tools 0.37.0.
+
 ## [0.14.5] - 2026-12-11 | UI theme support
 
 - Shop cards, controls and balance displays adopt OZ Tools UI themes.

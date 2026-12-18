@@ -315,10 +315,16 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             }
             rebuild();
         });
-        if ((tab == Tab.ADMIN || tab == Tab.ZONE) && activeTab == tab) {
+        boolean adminTab = tab == Tab.ADMIN || tab == Tab.ZONE;
+        button.setHoverBackgroundColor(adminTab
+                ? ShopTheme.color("shop.buttonOrangeHover", 0xA85B10F5)
+                : ShopTheme.color("shop.buttonGoldHover", 0xA07016F5));
+        button.setHoverBorderColor(ShopTheme.color("shop.buttonHoverBorder", 0xF2C766DD));
+        button.setHoverBorderWidth(1);
+        if (adminTab && activeTab == tab) {
             button.setBackgroundColor(ShopTheme.color("shop.adminTabActive", 0x301907EA));
             button.setBorderColor(ShopTheme.color("shop.adminTabActiveBorder", 0xFF7A1EDB));
-        } else if (tab == Tab.ADMIN || tab == Tab.ZONE) {
+        } else if (adminTab) {
             button.setBackgroundColor(ShopTheme.color("shop.adminTabInactive", 0x28110793));
             button.setBorderColor(ShopTheme.color("shop.adminTabInactiveBorder", 0xFF7A1E6B));
         } else if (activeTab == tab) {
@@ -1732,7 +1738,6 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             styleDisabledButton(selectedSystemBuyButton);
             selectedSystemBuyButton.setClickable(false);
         }
-        refreshButtonParent(selectedSystemBuyButton);
     }
 
     private void updateSelectedSystemSellButton(String amountText) {
@@ -1759,17 +1764,6 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         } else {
             styleDisabledButton(selectedSystemSellButton);
             selectedSystemSellButton.setClickable(false);
-        }
-        refreshButtonParent(selectedSystemSellButton);
-    }
-
-    private void refreshButtonParent(AdvancedButton button) {
-        // workaround, remove and readd button because styling is broken after switching
-        // from enabled to disabled and back
-        UIElement parent = button.getParent();
-        if (parent != null) {
-            parent.removeChild(button);
-            parent.addChild(button);
         }
     }
 
