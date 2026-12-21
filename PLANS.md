@@ -1,5 +1,6 @@
 # PLANS.md
 
+- [x] [Provide optional trader markers to OZ Map](docs/archive/2026-12-21-map-m6.md). Accepted on Development including clustering.
 - [x] Apply optional OZ Tools UI theme colors to shop UI.
 
 Planning is stored in repository-local docs.

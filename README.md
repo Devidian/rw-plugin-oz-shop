@@ -379,3 +379,7 @@ Admin-added items outside the enabled catalog use stock 0, target 10, limit 100,
 ## Backlog update (2026-10-15)
 
 Trader settings now offer random catalog clothing and a copy of the player's worn clothing. Selected clothing is stored in an additive SQLite table and restored on plugin reload.
+
+## Optional OZ Map integration
+
+With the OZ Tools MapLayers bridge, enable Traders (shop:traders) to see live trader NPCs even outside explored terrain unless the map administrator restricts the layer. Hover for the system or faction owner, available Shop currency balance and next stock cycle. Only authorized trader managers see a faction balance. Faction traders restock manually. The map opens no trading actions and Shop works without OZ Map.

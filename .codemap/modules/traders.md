@@ -7,6 +7,8 @@ Manage system offer files, trader state, dynamic economy, zones and export route
 
 ## Source and tests
 
+- [TraderMapProvider](../../src/de/omegazirkel/risingworld/shop/TraderMapProvider.java) supplies live trader locations via the optional Tools MapLayers bridge.
+
 - [`TraderService`](../../src/de/omegazirkel/risingworld/shop/TraderService.java) — trader management.
 - [`TraderAppearance`](../../src/de/omegazirkel/risingworld/shop/TraderAppearance.java) — generated visual attributes, clothing application and appearance checks. [Seeded tests](../../src-test/de/omegazirkel/risingworld/shop/TraderAppearanceTest.java) characterize selection.
 - [`ShopEconomyStore`](../../src/de/omegazirkel/risingworld/shop/ShopEconomyStore.java) — economy persistence.

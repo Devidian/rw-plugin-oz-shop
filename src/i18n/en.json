@@ -1,4 +1,10 @@
 {
+  "tc.shop.map.layer": "Traders",
+  "tc.shop.map.owner": "Owner",
+  "tc.shop.map.balance": "Balance",
+  "tc.shop.map.cycle": "Next goods cycle",
+  "tc.shop.map.manual": "No automatic goods cycle",
+  "tc.shop.map.faction": "Faction",
   "tc": {
     "btn": {
       "cancel": "Cancel",

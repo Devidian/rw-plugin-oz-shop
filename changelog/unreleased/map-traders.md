@@ -1,0 +1,1 @@
+- OZ Map can show live trader locations, owners, available balances and goods countdowns. Faction balances require trader management rights.

@@ -1,4 +1,10 @@
 {
+  "tc.shop.map.layer": "Händler",
+  "tc.shop.map.owner": "Besitzer",
+  "tc.shop.map.balance": "Guthaben",
+  "tc.shop.map.cycle": "Nächster Warenzyklus",
+  "tc.shop.map.manual": "Kein automatischer Warenzyklus",
+  "tc.shop.map.faction": "Fraktion",
   "tc": {
     "btn": {
       "cancel": "Abbrechen",

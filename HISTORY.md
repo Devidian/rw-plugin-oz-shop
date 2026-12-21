@@ -3,6 +3,7 @@
 <https://www.conventionalcommits.org/en/v1.0.0/>
 
 ## Unreleased
+- OZ Map can show live trader locations, owners, available balances and goods countdowns. Faction balances require trader management rights.
 
 ## [0.14.6] - 2026-12-18
 
@@ -344,6 +345,7 @@
 - docs: document Shop API, install/update scope, and example plugin registration
 - fix: send configured welcome message to all players instead of admins only
 ## Unreleased
+- OZ Map can show live trader locations, owners, available balances and goods countdowns. Faction balances require trader management rights.
 
 - fix: keep NPC trader offers available when the global or zone system shop is disabled
 - change: randomize generated trader hats at 25 percent and expand the default outfit combinations

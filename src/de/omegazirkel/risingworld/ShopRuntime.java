@@ -113,6 +113,7 @@ class ShopRuntime extends Plugin {
     public static String name;
     public static PlayerSettings ps;
     private Timer economyTimer;
+    private AutoCloseable mapLayers;
     private static final String WEBSERVER_ZONES_ROUTE = "zones";
     private static final String WEBSERVER_TRADERS_ROUTE = "traders";
     private ShopZoneRoute webserverZonesRoute;
@@ -158,11 +159,22 @@ class ShopRuntime extends Plugin {
                 new ShopPluginInfoStatusProvider((Shop) this, getDescription("version")));
         syncEconomyTimer();
         executeDelayed(1.0f, this::dissolveMissingTradersAfterEnable);
+        try {
+            mapLayers = de.omegazirkel.risingworld.shop.TraderMapProvider.register((Shop) this, t);
+            logger().info("Registered shop:traders map layer");
+        } catch (LinkageError | RuntimeException unavailable) {
+            logger().warn("Optional trader map unavailable " + unavailable);
+        }
         logger().info(getName() + " Plugin is enabled version:" + getDescription("version"));
     }
 
     @Override
     public void onDisable() {
+        if (mapLayers != null) {
+            try { mapLayers.close(); }
+            catch (Exception | LinkageError failure) { logger().warn("Trader map cleanup failed " + failure); }
+            mapLayers = null;
+        }
         if (erasureRegistration != null) erasureRegistration.close();
         if (webserverZonesRoute != null) { unregisterWebserverHandler(WEBSERVER_ZONES_ROUTE); webserverZonesRoute = null; }
         if (webserverTradersRoute != null) { unregisterWebserverHandler(WEBSERVER_TRADERS_ROUTE); webserverTradersRoute = null; }
