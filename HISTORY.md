@@ -2,8 +2,11 @@
 
 <https://www.conventionalcommits.org/en/v1.0.0/>
 
-## Unreleased
-- OZ Map can show live trader locations, owners, available balances and goods countdowns. Faction balances require trader management rights.
+## [0.15.0] - 2026-12-22
+
+Find traders on OZ Map and check their owners, available balances and goods countdowns. Faction balances require trader management rights.
+
+Requires Rising World 0.9.4.5 and OZ Tools 0.42.0 or later. OZ Map is optional.
 
 ## [0.14.6] - 2026-12-18
 

@@ -1,6 +1,6 @@
 # OZ - Shop
 
-Requires Rising World 0.9.4.5 and OZ Tools 0.37.0. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
+Requires Rising World 0.9.4.5 and OZ Tools 0.42.0. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
 
 Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.37.0 or later. Older Tools versions retain the existing appearance.
 
