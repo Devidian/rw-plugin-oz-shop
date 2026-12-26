@@ -1,5 +1,8 @@
 # PLANS.md
 
+- [x] Persist market assignments and bind purchase callbacks, sale quotes and refunds to the resolved currency.
+- [ ] Verify on Development with a trader inside a shop zone. Check inherited and explicit currencies, a stale quote, unavailable codes, inventory rollback and non-admin access.
+
 - [x] [Provide optional trader markers to OZ Map](docs/archive/2026-12-21-map-m6.md). Accepted on Development including clustering.
 - [x] Apply optional OZ Tools UI theme colors to shop UI.
 

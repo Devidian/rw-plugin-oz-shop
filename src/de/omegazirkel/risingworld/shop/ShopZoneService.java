@@ -78,7 +78,7 @@ public class ShopZoneService {
         ShopZone zone = existing == null
                 ? new ShopZone(area.getID(), areaName(area), player.getName(), System.currentTimeMillis())
                 : new ShopZone(area.getID(), areaName(area), existing.getCreatedBy(), existing.getCreatedAt(),
-                        existing.getSystemShop(), existing.getPluginShop(), existing.getSystemOffersFile());
+                        existing.getSystemShop(), existing.getPluginShop(), existing.getSystemOffersFile(), existing.getCurrency());
         zones.put(area.getID(), zone);
         save(zone);
         return Optional.of(zone);
@@ -90,7 +90,7 @@ public class ShopZoneService {
             return Optional.empty();
         }
         ShopZone updated = new ShopZone(existing.getAreaId(), existing.getAreaName(), existing.getCreatedBy(),
-                existing.getCreatedAt(), ShopZone.normalizeMode(systemShop), existing.getPluginShop(), existing.getSystemOffersFile());
+                existing.getCreatedAt(), ShopZone.normalizeMode(systemShop), existing.getPluginShop(), existing.getSystemOffersFile(), existing.getCurrency());
         zones.put(areaId, updated);
         save(updated);
         return Optional.of(updated);
@@ -100,7 +100,7 @@ public class ShopZoneService {
         ShopZone existing = zones.get(areaId);
         if (existing == null) return Optional.empty();
         ShopZone updated = new ShopZone(existing.getAreaId(), existing.getAreaName(), existing.getCreatedBy(),
-                existing.getCreatedAt(), existing.getSystemShop(), pluginShop, existing.getSystemOffersFile());
+                existing.getCreatedAt(), existing.getSystemShop(), pluginShop, existing.getSystemOffersFile(), existing.getCurrency());
         zones.put(areaId, updated);
         save(updated);
         return Optional.of(updated);
@@ -113,7 +113,7 @@ public class ShopZoneService {
         }
         String zoneName = name == null || name.trim().isBlank() ? "Area #" + areaId : name.trim();
         ShopZone updated = new ShopZone(existing.getAreaId(), zoneName, existing.getCreatedBy(),
-                existing.getCreatedAt(), existing.getSystemShop(), existing.getPluginShop(), existing.getSystemOffersFile());
+                existing.getCreatedAt(), existing.getSystemShop(), existing.getPluginShop(), existing.getSystemOffersFile(), existing.getCurrency());
         zones.put(areaId, updated);
         save(updated);
         return Optional.of(updated);
@@ -133,10 +133,20 @@ public class ShopZoneService {
             return Optional.empty();
         }
         ShopZone updated = new ShopZone(existing.getAreaId(), existing.getAreaName(), existing.getCreatedBy(),
-                existing.getCreatedAt(), existing.getSystemShop(), existing.getPluginShop(), systemOffersFile);
+                existing.getCreatedAt(), existing.getSystemShop(), existing.getPluginShop(), systemOffersFile, existing.getCurrency());
         zones.put(areaId, updated);
         save(updated);
         return Optional.of(updated);
+    }
+
+    public synchronized boolean setCurrency(long areaId, String currency) {
+        ShopZone zone = zones.get(areaId);
+        if (zone == null) return false;
+        ShopZone updated = new ShopZone(areaId, zone.getAreaName(), zone.getCreatedBy(), zone.getCreatedAt(),
+                zone.getSystemShop(), zone.getPluginShop(), zone.getSystemOffersFile(), currency);
+        if (!save(updated)) return false;
+        zones.put(areaId, updated);
+        return true;
     }
 
     public synchronized boolean systemShopEnabledFor(Player player, boolean globalEnabled) {
@@ -179,6 +189,9 @@ public class ShopZoneService {
                         ADD COLUMN system_offers_file TEXT NOT NULL DEFAULT '';
                         """);
             }
+            if (!columnExists("shop_zones", "currency_identifier")) {
+                statement.execute("ALTER TABLE shop_zones ADD COLUMN currency_identifier TEXT");
+            }
             if (!columnExists("shop_zones", "plugin_shop")) {
                 statement.execute("ALTER TABLE shop_zones ADD COLUMN plugin_shop INTEGER NOT NULL DEFAULT -1;");
             }
@@ -201,7 +214,7 @@ public class ShopZoneService {
 
     private void loadFromDatabase() throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT area_id, area_name, created_by, created_at, system_shop, system_offers_file, plugin_shop
+                SELECT area_id, area_name, created_by, created_at, system_shop, system_offers_file, plugin_shop, currency_identifier
                 FROM shop_zones
                 ORDER BY area_name COLLATE NOCASE ASC, area_id ASC;
                 """);
@@ -213,7 +226,7 @@ public class ShopZoneService {
                         result.getString("created_by"),
                         result.getLong("created_at"),
                         result.getInt("system_shop"), result.getInt("plugin_shop"),
-                        result.getString("system_offers_file"));
+                        result.getString("system_offers_file"), result.getString("currency_identifier"));
                 if (zone.getAreaId() > 0) {
                     zones.put(zone.getAreaId(), zone);
                 }
@@ -241,17 +254,18 @@ public class ShopZoneService {
         }
     }
 
-    private void save(ShopZone zone) {
+    private boolean save(ShopZone zone) {
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO shop_zones(area_id, area_name, created_by, created_at, system_shop, system_offers_file, plugin_shop)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO shop_zones(area_id, area_name, created_by, created_at, system_shop, system_offers_file, plugin_shop, currency_identifier)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(area_id) DO UPDATE SET
                     area_name=excluded.area_name,
                     created_by=excluded.created_by,
                     created_at=excluded.created_at,
                     system_shop=excluded.system_shop,
                     system_offers_file=excluded.system_offers_file,
-                    plugin_shop=excluded.plugin_shop;
+                    plugin_shop=excluded.plugin_shop,
+                    currency_identifier=excluded.currency_identifier;
                 """)) {
             statement.setLong(1, zone.getAreaId());
             statement.setString(2, zone.getAreaName());
@@ -260,9 +274,11 @@ public class ShopZoneService {
             statement.setInt(5, zone.getSystemShop());
             statement.setString(6, zone.getSystemOffersFile());
             statement.setInt(7, zone.getPluginShop());
-            statement.executeUpdate();
+            statement.setString(8, zone.getCurrency());
+            return statement.executeUpdate() == 1;
         } catch (SQLException ex) {
             Shop.logger().error("Could not save shop zones: " + ex.getMessage());
+            return false;
         }
     }
 
@@ -283,7 +299,8 @@ public class ShopZoneService {
                 longValue(object, "createdAt", 0L),
                 (int) longValue(object, "systemShop", -1L),
                 (int) longValue(object, "pluginShop", -1L),
-                stringValue(object, "systemOffersFile"));
+                stringValue(object, "systemOffersFile"),
+                object.containsKey("currency") ? stringValue(object, "currency") : null);
     }
 
     private static String areaName(Area area) {

@@ -2,7 +2,12 @@ package de.omegazirkel.risingworld.shop;
 
 /** Persisted Shop-owned identity for one non-player trader. */
 public record Trader(long npcId, String name, String createdBy, long createdAt, String systemOffersFile,
-        boolean pluginShopEnabled, int factionId) {
+        boolean pluginShopEnabled, int factionId, String currency) {
+    public Trader(long npcId, String name, String createdBy, long createdAt, String systemOffersFile,
+            boolean pluginShopEnabled, int factionId) {
+        this(npcId, name, createdBy, createdAt, systemOffersFile, pluginShopEnabled, factionId, null);
+    }
+
     public Trader {
         name = name == null ? "" : name.trim();
         createdBy = createdBy == null ? "" : createdBy.trim();

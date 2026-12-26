@@ -18,6 +18,45 @@ import net.risingworld.api.definitions.Items.Modifier;
 
 public class ShopEconomyRulesTest {
     @Test
+    public void currencyAssignmentsPersistAcrossTraderEditsAndDefaultChanges() throws Exception {
+        assertEquals("RWC", ShopZone.currencyFor(null, null, "", "RWC"));
+        assertEquals("OZGC", ShopZone.currencyFor(null, "OZGC", "", "RWC"));
+        assertEquals("OZSC", ShopZone.currencyFor("OZSC", "OZGC", "", "RWC"));
+        assertEquals("RWC", ShopZone.currencyFor("", "OZGC", "", "RWC"));
+        assertEquals("OZSC", ShopZone.currencyFor("", "OZGC", "", "OZSC"));
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            TraderService service = new TraderService(connection);
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        INSERT INTO shop_traders(npc_id, name, created_by, created_at)
+                        VALUES (7, 'Trader', 'Admin', 1)
+                        """);
+            }
+            assertEquals(null, service.find(7).orElseThrow().currency());
+            assertEquals("OZSC", service.setCurrency(7, "OZSC").orElseThrow().currency());
+            assertEquals("OZSC", service.rename(7, "Renamed").orElseThrow().currency());
+            assertEquals("OZSC", new TraderService(connection).find(7).orElseThrow().currency());
+            assertEquals("", service.setCurrency(7, "").orElseThrow().currency());
+            assertEquals("", new TraderService(connection).find(7).orElseThrow().currency());
+        }
+    }
+
+    @Test
+    public void currencySnapshotRetainsPluginCallbacksAndPriceResolvers() {
+        ShopOffer offer = new ShopOffer("test", "Offer", "", 4L, "", "", "test", true, false,
+                (player, item) -> ShopPurchaseResult.success("Paid", item), (player, item) -> 7L);
+        offer.setPurchaseContextCallback(context -> ShopPurchaseResult.success("Paid", context.offer()));
+        offer.setPurchasePolicy((player, item, amount) -> ShopPurchaseAuthorization.allowPlayer());
+        ShopOffer priced = offer.withCurrency("OZGC");
+        assertEquals("", offer.getCurrencyIdentifier());
+        assertEquals("OZGC", priced.getCurrencyIdentifier());
+        assertEquals(7L, priced.getPrice(null));
+        assertEquals(offer.getCallback(), priced.getCallback());
+        assertEquals(offer.getContextCallback(), priced.getContextCallback());
+        assertEquals(offer.getPurchasePolicy(), priced.getPurchasePolicy());
+    }
+
+    @Test
     public void factionStockReservationsAreDurableAndNeverOversellOrCreateUnpaidStock() throws Exception {
         ShopOffer offer = offer(ShopStockMode.PLAYER_SUPPLIED);
         String scope = "trader:47";

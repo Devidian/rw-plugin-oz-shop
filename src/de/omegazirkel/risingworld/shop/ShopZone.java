@@ -8,6 +8,7 @@ public class ShopZone {
     private final int systemShop;
     private final int pluginShop;
     private final String systemOffersFile;
+    private final String currency;
 
     public ShopZone(long areaId, String areaName, String createdBy, long createdAt) {
         this(areaId, areaName, createdBy, createdAt, -1, "");
@@ -24,6 +25,12 @@ public class ShopZone {
 
     public ShopZone(long areaId, String areaName, String createdBy, long createdAt, int systemShop,
             int pluginShop, String systemOffersFile) {
+        this(areaId, areaName, createdBy, createdAt, systemShop, pluginShop, systemOffersFile, null);
+    }
+
+    public ShopZone(long areaId, String areaName, String createdBy, long createdAt, int systemShop,
+            int pluginShop, String systemOffersFile, String currency) {
+        this.currency = currency;
         this.areaId = areaId;
         this.areaName = areaName == null ? "" : areaName.trim();
         this.createdBy = createdBy == null ? "" : createdBy.trim();
@@ -32,6 +39,16 @@ public class ShopZone {
         this.pluginShop = normalizeMode(pluginShop);
         this.systemOffersFile = systemOffersFile == null ? "" : systemOffersFile.trim();
     }
+
+    /** Null means inherit. A blank assignment explicitly follows the current Wallet default. */
+    public static String currencyFor(String traderCurrency, String zoneCurrency, String legacyCurrency,
+            String defaultCurrency) {
+        String assignment = traderCurrency != null ? traderCurrency
+                : zoneCurrency != null ? zoneCurrency : legacyCurrency;
+        return assignment == null || assignment.isBlank() ? defaultCurrency : assignment;
+    }
+
+    public String getCurrency() { return currency; }
 
     public long getAreaId() { return areaId; }
     public String getAreaName() { return areaName; }

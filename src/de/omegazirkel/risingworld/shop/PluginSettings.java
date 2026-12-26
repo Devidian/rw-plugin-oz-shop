@@ -130,7 +130,7 @@ public class PluginSettings {
                 entry("systemOffersFile", "System offers file", "JSON file used for admin-managed system offers.",
                         systemOffersFile, "system-offers.json", AdminSettingsType.STRING),
                 entry("systemShopCurrency", "System shop currency",
-                        "Central Wallet currency for all system-shop offers; empty uses Wallet default or legacy offer currency.",
+                        "Fallback currency for unassigned shops and traders. Empty follows the Wallet default.",
                         systemShopCurrency, "", AdminSettingsType.STRING),
                 entry("systemShopEnabled", "System shop enabled",
                         "Allows system-shop offers unless a shop area overrides this value.", systemShopEnabled, "true",

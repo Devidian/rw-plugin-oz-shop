@@ -8,7 +8,7 @@
 
     <groupId>com.github.devidian</groupId>
     <artifactId>rw-plugin-oz-shop</artifactId>
-	<version>0.15.0</version>
+	<version>0.16.0</version>
 
     <name>OZShop</name>
     <description>Shared shop and purchase API for Rising World plugins</description>
@@ -63,7 +63,7 @@
         <dependency>
             <groupId>com.github.devidian</groupId>
             <artifactId>rw-plugin-oz-tools</artifactId>
-            <version>0.42.0</version>
+            <version>0.45.0</version>
             <scope>provided</scope>
         </dependency>
 

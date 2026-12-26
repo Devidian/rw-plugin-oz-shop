@@ -36,7 +36,7 @@ public final class TraderService {
         Trader trader = existing == null
                 ? new Trader(id, name, creator.getName(), System.currentTimeMillis(), "default-trader.json", true)
                 : new Trader(id, name, existing.createdBy(), existing.createdAt(), existing.systemOffersFile(),
-                        existing.pluginShopEnabled());
+                        existing.pluginShopEnabled(), existing.factionId(), existing.currency());
         return save(trader) ? Optional.of(trader) : Optional.empty();
     }
 
@@ -53,7 +53,7 @@ public final class TraderService {
 
     public synchronized Optional<Trader> find(long npcId) {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id
+                SELECT npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id, currency_identifier
                 FROM shop_traders WHERE npc_id = ?
                 """)) {
             statement.setLong(1, npcId);
@@ -68,7 +68,7 @@ public final class TraderService {
 
     public synchronized List<Trader> list() {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id
+                SELECT npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id, currency_identifier
                 FROM shop_traders ORDER BY name COLLATE NOCASE ASC, npc_id ASC
                 """ ); ResultSet result = statement.executeQuery()) {
             java.util.ArrayList<Trader> traders = new java.util.ArrayList<>();
@@ -110,7 +110,7 @@ public final class TraderService {
         Trader old = find(npcId).orElse(null);
         if (old == null || old.factionId() > 0 || name == null || name.trim().isBlank()) return Optional.empty();
         Trader updated = new Trader(old.npcId(), name, old.createdBy(), old.createdAt(), old.systemOffersFile(),
-                old.pluginShopEnabled(), old.factionId());
+                old.pluginShopEnabled(), old.factionId(), old.currency());
         return save(updated) ? Optional.of(updated) : Optional.empty();
     }
 
@@ -120,7 +120,7 @@ public final class TraderService {
                 || editor == null || factionTraderNameExists(old.factionId(), name, npcId)
                 || !editor.rename(old.systemOffersFile(), file))
             return Optional.empty();
-        Trader updated = new Trader(old.npcId(), name, old.createdBy(), old.createdAt(), file, false, old.factionId());
+        Trader updated = new Trader(old.npcId(), name, old.createdBy(), old.createdAt(), file, false, old.factionId(), old.currency());
         if (save(updated)) return Optional.of(updated);
         if (!editor.rename(file, old.systemOffersFile())) Shop.logger().error("Faction trader file rename rollback failed for " + npcId);
         return Optional.empty();
@@ -130,7 +130,7 @@ public final class TraderService {
         Trader old = find(npcId).orElse(null);
         if (old == null || old.factionId() > 0) return Optional.empty();
         Trader updated = new Trader(old.npcId(), old.name(), old.createdBy(), old.createdAt(), file,
-                old.pluginShopEnabled(), old.factionId());
+                old.pluginShopEnabled(), old.factionId(), old.currency());
         return save(updated) ? Optional.of(updated) : Optional.empty();
     }
 
@@ -138,7 +138,15 @@ public final class TraderService {
         Trader old = find(npcId).orElse(null);
         if (old == null || old.factionId() > 0) return Optional.empty();
         Trader updated = new Trader(old.npcId(), old.name(), old.createdBy(), old.createdAt(), old.systemOffersFile(),
-                enabled, old.factionId());
+                enabled, old.factionId(), old.currency());
+        return save(updated) ? Optional.of(updated) : Optional.empty();
+    }
+
+    public synchronized Optional<Trader> setCurrency(long npcId, String currency) {
+        Trader old = find(npcId).orElse(null);
+        if (old == null) return Optional.empty();
+        Trader updated = new Trader(old.npcId(), old.name(), old.createdBy(), old.createdAt(), old.systemOffersFile(),
+                old.pluginShopEnabled(), old.factionId(), currency);
         return save(updated) ? Optional.of(updated) : Optional.empty();
     }
 
@@ -192,6 +200,7 @@ public final class TraderService {
         List<ShopEconomyStore.OfferTick> changes = new java.util.ArrayList<>();
         for (ShopOffer offer : offers) {
             if (offer == null || !offer.isSystemOffer()) continue;
+            String currency = offer.getCurrencyIdentifier().isBlank() ? currencyIdentifier : offer.getCurrencyIdentifier();
             ShopEconomyStore.EconomyState state = economy.stateForWithoutTick(trader.economyScope(), offer);
             long stock = state.stock();
             long drain = ShopEconomyStore.automaticDrainEnabled(offer)
@@ -207,7 +216,7 @@ public final class TraderService {
             if (drain > 0L) {
                 long value = DynamicEconomyPricing.outboundValue(offer, state, drain, dynamicEconomyEnabled);
                 if (value > 0L && !wallet.transferWorldToSystemIdempotent(trader.accountId(), value,
-                        "Trader drain: " + offer.getId(), currencyIdentifier,
+                        "Trader drain: " + offer.getId(), currency,
                         "OZ - Shop", "trader:" + trader.npcId() + ":drain:" + offer.getId() + ":"
                                 + scheduledAt).success()) continue;
                 stock -= drain;
@@ -217,7 +226,7 @@ public final class TraderService {
                 if (value > 0L) {
                     WalletBridge.WalletTransferCallResult payment = wallet.transferSystemToSystemIdempotent(
                             trader.accountId(), wallet.worldSystemAccountId(), value, "Trader restock: " + offer.getId(),
-                            currencyIdentifier, "OZ - Shop", "trader:" + trader.npcId() + ":restock:" + offer.getId()
+                            currency, "OZ - Shop", "trader:" + trader.npcId() + ":restock:" + offer.getId()
                                     + ":" + scheduledAt);
                     if (!payment.success()) restock = 0L;
                 }
@@ -264,9 +273,14 @@ public final class TraderService {
                     )
                     """);
             boolean found = false;
+            boolean hasCurrency = false;
             try (ResultSet columns = statement.executeQuery("PRAGMA table_info(shop_traders)")) {
-                while (columns.next()) if ("faction_id".equalsIgnoreCase(columns.getString("name"))) found = true;
+                while (columns.next()) {
+                    if ("faction_id".equalsIgnoreCase(columns.getString("name"))) found = true;
+                    if ("currency_identifier".equalsIgnoreCase(columns.getString("name"))) hasCurrency = true;
+                }
             }
+            if (!hasCurrency) statement.execute("ALTER TABLE shop_traders ADD COLUMN currency_identifier TEXT");
             if (!found) statement.execute("ALTER TABLE shop_traders ADD COLUMN faction_id INTEGER NOT NULL DEFAULT 0");
             statement.execute("CREATE TABLE IF NOT EXISTS shop_trader_clothing (npc_id BIGINT PRIMARY KEY, clothing BLOB NOT NULL)");
         } catch (SQLException ex) {
@@ -276,10 +290,11 @@ public final class TraderService {
 
     private boolean save(Trader trader) {
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO shop_traders(npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO shop_traders(npc_id, name, created_by, created_at, system_offers_file, plugin_shop_enabled, faction_id, currency_identifier)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(npc_id) DO UPDATE SET name=excluded.name, system_offers_file=excluded.system_offers_file,
-                    plugin_shop_enabled=excluded.plugin_shop_enabled, faction_id=excluded.faction_id
+                    plugin_shop_enabled=excluded.plugin_shop_enabled, faction_id=excluded.faction_id,
+                    currency_identifier=excluded.currency_identifier
                 """)) {
             statement.setLong(1, trader.npcId());
             statement.setString(2, trader.name());
@@ -288,6 +303,7 @@ public final class TraderService {
             statement.setString(5, trader.systemOffersFile());
             statement.setInt(6, trader.pluginShopEnabled() ? 1 : 0);
             statement.setInt(7, trader.factionId());
+            statement.setString(8, trader.currency());
             statement.executeUpdate();
             return true;
         } catch (SQLException ex) {
@@ -299,6 +315,6 @@ public final class TraderService {
     private static Trader read(ResultSet result) throws SQLException {
         return new Trader(result.getLong("npc_id"), result.getString("name"), result.getString("created_by"),
                 result.getLong("created_at"), result.getString("system_offers_file"),
-                result.getInt("plugin_shop_enabled") != 0, result.getInt("faction_id"));
+                result.getInt("plugin_shop_enabled") != 0, result.getInt("faction_id"), result.getString("currency_identifier"));
     }
 }

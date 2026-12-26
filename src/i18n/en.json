@@ -141,7 +141,7 @@
         "label": "System offers file"
       },
       "systemshopcurrency": {
-        "desc": "Central Wallet currency for all system-shop offers; empty uses Wallet default or legacy offer currency.",
+        "desc": "Fallback currency for unassigned shops and traders. Empty follows the Wallet default.",
         "label": "System shop currency"
       },
       "systemshopenabled": {
@@ -158,6 +158,10 @@
       }
     },
     "shop": {
+      "currency": {
+        "change": "Change currency",
+        "failed": "The currency is unavailable or has changed. Please reopen the offer."
+      },
       "daily": {
         "sell": {
           "limit": {

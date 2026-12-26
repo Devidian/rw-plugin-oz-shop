@@ -247,6 +247,21 @@ public class ShopOffer {
         return value == null || value.isBlank() ? fallback : value;
     }
 
+    /** Snapshot the effective currency without changing a registered offer or its callbacks. */
+    public ShopOffer withCurrency(String code) {
+        if (currencyIdentifier.equals(code)) return this;
+        ShopOffer copy = new ShopOffer(id, title, description, itemName, itemTypeId, itemVariant, amount,
+                basePrice, buyPrice, sellPrice, code, icon, category, source, pluginIdentifier, enabled, false,
+                systemOffer, defaultStock, defaultTargetStock, defaultStockLimit, defaultDrainRate,
+                defaultRefillRate, stockMode, minPriceMultiplier, maxPriceMultiplier, spreadPercent,
+                drainPercent, drainMax, restockMax, perPlayerDailySellLimit, globalDailySellLimit,
+                callback, priceResolver);
+        copy.contextCallback = contextCallback;
+        copy.purchasePolicy = purchasePolicy;
+        copy.localization = localization;
+        return copy;
+    }
+
     public ShopOffer economyCopy(int amount, double basePrice, long buyPrice, long sellPrice) {
         return new ShopOffer(id, title, description, itemName, itemTypeId, itemVariant, Math.max(1, amount),
                 Math.max(0.0d, basePrice), Math.max(0L, buyPrice), Math.max(0L, sellPrice), currencyIdentifier, icon,

@@ -1,8 +1,8 @@
 # OZ - Shop
 
-Requires Rising World 0.9.4.5 and OZ Tools 0.42.0. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
+Requires Rising World 0.9.4.5, OZ Tools 0.45.0 and OZ Wallet 0.13.0 for trades. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
 
-Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.37.0 or later. Older Tools versions retain the existing appearance.
+Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.45.0 or later. Older Tools versions retain the existing appearance.
 
 **Build baseline:** JDK 25 (`--release 25`) and the bundled Rising World PluginAPI 0.9.4.5 JAR.
 
@@ -25,7 +25,7 @@ Sell condition details display item modifier names in the player's game language
 - synchronous purchase callbacks
 - lightweight `/shop` command for listing and buying offers
 
-`rw-plugin-oz-tools` 0.21.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
+`rw-plugin-oz-tools` 0.45.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
 
 ## Installation / Update Scope
 
@@ -63,7 +63,9 @@ The checked-in `src/system-offers.complete.json` is the complete reference catal
 
 At server startup, Shop resolves the icons of all active loaded system offers once so the first player opening the shop does not trigger the full icon-loading cost.
 
-`systemShopCurrency` optionally sets one central currency for all system-shop offer files. Leave it empty to use Wallet's default currency or legacy per-offer `currency` values during migration.
+Install Tools and Wallet before Shop. Back up the world settings and economy databases together before migration. Restore them together offline if the upgrade fails.
+
+Administrators can select a currency in the zone and trader settings. An explicit offer code remains authoritative. Otherwise the trader assignment overrides the zone at the NPC position. Unassigned shops use `systemShopCurrency` if configured and otherwise follow Wallet's current default. Explicitly selecting Wallet's default overrides inheritance and follows future changes. Assignments are stored in SQLite. An unavailable currency blocks payment. Open quotes must be confirmed again after a currency change. Refunds use the original payment currency.
 
 `generateDefinitionExports=true` writes generated reference files next to the system offers file when they are missing:
 

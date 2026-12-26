@@ -34,8 +34,6 @@ public final class TraderMapProvider implements Provider {
         if (viewer == null || !LAYER.equals(layer)) return List.of();
         WalletBridge wallet = new WalletBridge(shop);
         FactionTraderBridge factions = new FactionTraderBridge(shop);
-        String configured = PluginSettings.getInstance().systemShopCurrency;
-        String currency = configured.isBlank() ? wallet.defaultCurrencyIdentifier() : configured;
         Function<String, String> label = key -> translations.get("tc.shop.map." + key, viewer);
         List<Element> result = new ArrayList<>();
         for (Trader trader : shop.listTraders()) {
@@ -45,6 +43,7 @@ public final class TraderMapProvider implements Provider {
             if (position == null || !inside(view, position.x, position.z)) continue;
             int faction = trader.factionId();
             String owner = faction == 0 ? "System" : factions.factionName(faction);
+            String currency = shop.traderCurrency(trader);
             String balance = null;
             if (currency != null && !currency.isBlank() && (faction == 0 || shop.canManageTrader(viewer, trader))) {
                 String account = faction == 0 ? trader.accountId() : factions.accountId(faction);

@@ -3,7 +3,7 @@
 
 ## Responsibility
 
-Own public offer registration and purchase callbacks. Callbacks fulfill feature-specific offers in the registering plugin. Wallet owns balances.
+Own public offer registration and purchase callbacks. Callbacks fulfill feature-specific offers in the registering plugin. Wallet owns balances. Purchases snapshot the resolved currency for the callback and refunds. Sell quotes retain the code and reject stale confirmations.
 
 ## Source and tests
 

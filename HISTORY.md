@@ -2,6 +2,12 @@
 
 <https://www.conventionalcommits.org/en/v1.0.0/>
 
+## Unreleased
+
+## [0.16.0] - 2026-12-26
+
+Shop zone and trader currency assignments, currency-aware quotes, payments and refunds. Requires OZ Tools 0.44.0 and multi-currency Wallet.
+
 ## [0.15.0] - 2026-12-22
 
 Find traders on OZ Map and check their owners, available balances and goods countdowns. Faction balances require trader management rights.

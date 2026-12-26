@@ -3,7 +3,7 @@
 
 ## Responsibility
 
-Manage system offer files, trader state, dynamic economy, zones and export routes.
+Manage system offer files, trader state, dynamic economy, zones and export routes. SQLite stores currency assignments. Explicit offer codes take precedence over the trader, zone, central fallback and Wallet default in that order.
 
 ## Source and tests
 

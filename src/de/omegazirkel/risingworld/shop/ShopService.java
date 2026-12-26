@@ -178,7 +178,13 @@ public class ShopService {
     }
 
     public synchronized List<ShopOffer> listPluginOffers(Player player) {
-        return listPluginOffers().stream().filter(offer -> allowedForDisplay(player, offer)).toList();
+        return listPluginOffers(player, "");
+    }
+
+    public synchronized List<ShopOffer> listPluginOffers(Player player, String currency) {
+        return listPluginOffers().stream()
+                .map(offer -> offer.getCurrencyIdentifier().isBlank() ? offer.withCurrency(currency) : offer)
+                .filter(offer -> allowedForDisplay(player, offer)).toList();
     }
 
     private boolean allowedForDisplay(Player player, ShopOffer offer) {
@@ -253,6 +259,9 @@ public class ShopService {
         if (!wallet.isAvailable()) {
             return ShopPurchaseResult.failure(ShopErrorCode.WALLET_UNAVAILABLE, "OZ - Wallet is not available.");
         }
+        String currency = wallet.resolveCurrency(effectiveOffer.getCurrencyIdentifier());
+        if (currency == null) return currencyUnavailable();
+        effectiveOffer = effectiveOffer.withCurrency(currency);
         long price;
         try {
             price = effectiveOffer.getPrice(player);
@@ -284,7 +293,7 @@ public class ShopService {
         try {
             ShopPurchaseResult callbackResult = effectiveOffer.getContextCallback() != null
                     ? effectiveOffer.getContextCallback().complete(new ShopPurchaseContext(player, effectiveOffer, price,
-                            effectiveOffer.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier() : effectiveOffer.getCurrencyIdentifier(), payment.correlationId(), authorization.payerSystemAccountId(), authorization.payerPluginIdentifier()))
+                            currency, payment.correlationId(), authorization.payerSystemAccountId(), authorization.payerPluginIdentifier()))
                     : effectiveOffer.getCallback().complete(player, effectiveOffer);
             if (callbackResult == null) {
                 return failAfterPayment(player, effectiveOffer, price, payment,
@@ -323,8 +332,7 @@ public class ShopService {
 
     public ShopPurchaseResult sellToFactionAccount(Player player, ShopOffer offer, SellQuote quote,
             int factionId, FactionTraderBridge factions, String correlationId) {
-        String currency = offer == null ? "" : offer.getCurrencyIdentifier().isBlank()
-                ? wallet.defaultCurrencyIdentifier() : offer.getCurrencyIdentifier();
+        String currency = offer == null ? null : wallet.resolveCurrency(offer.getCurrencyIdentifier());
         if (factionId <= 0 || factions == null || correlationId == null
                 || !correlationId.startsWith("shop:faction-trader:" + factionId + ":")
                 || currency == null || currency.isBlank())
@@ -353,6 +361,10 @@ public class ShopService {
         if (!wallet.isAvailable()) {
             return ShopPurchaseResult.failure(ShopErrorCode.WALLET_UNAVAILABLE, "OZ - Wallet is not available.");
         }
+        String currency = wallet.resolveCurrency(effectiveOffer.getCurrencyIdentifier());
+        if (currency == null || suppliedQuote != null && !currency.equalsIgnoreCase(suppliedQuote.currency()))
+            return currencyUnavailable();
+        effectiveOffer = effectiveOffer.withCurrency(currency);
         SellQuote quote = suppliedQuote == null ? quoteSell(player, effectiveOffer) : suppliedQuote;
         if (factions != null) quote = quote.withoutPositiveModifierPremium();
         if (!quote.sellable()) {
@@ -371,8 +383,6 @@ public class ShopService {
         if (!removed.success) {
             return removed;
         }
-        String currency = effectiveOffer.getCurrencyIdentifier().isBlank()
-                ? wallet.defaultCurrencyIdentifier() : effectiveOffer.getCurrencyIdentifier();
         WalletBridge.WalletCallResult deposit;
         if (factions != null && factionId > 0 && !currency.isBlank()) {
             boolean paid = payout == 0L || factions.paySeller(factionId, player.getDbID(), payout, currency,
@@ -386,11 +396,8 @@ public class ShopService {
                     "OZ - Shop", "shop:sale:" + payerSystemAccountId + ":" + UUID.randomUUID());
             deposit = new WalletBridge.WalletCallResult(transfer.success(), transfer.message());
         } else {
-            deposit = effectiveOffer.getCurrencyIdentifier().isBlank()
-                    ? wallet.depositDefault(player.getDbID(), payout, "Shop sale: " + effectiveOffer.getId(),
-                            "OZ - Shop")
-                    : wallet.deposit(player.getDbID(), payout, "Shop sale: " + effectiveOffer.getId(),
-                            effectiveOffer.getCurrencyIdentifier(), "OZ - Shop");
+            deposit = wallet.deposit(player.getDbID(), payout, "Shop sale: " + effectiveOffer.getId(),
+                    currency, "OZ - Shop");
         }
         if (!deposit.success()) {
             ShopPurchaseResult returned = restoreRemovedItems(player, effectiveOffer, quote);
@@ -406,6 +413,8 @@ public class ShopService {
     /** Plans the exact sellable inventory entries before inventory or Wallet mutation. */
     public SellQuote quoteSell(Player player, ShopOffer offer) {
         if (player == null || player.getInventory() == null || offer == null) return SellQuote.invalid("Inventory is unavailable.");
+        String currency = wallet.resolveCurrency(offer.getCurrencyIdentifier());
+        if (currency == null) return SellQuote.invalid("Wallet currency is unavailable.");
         int remaining = offer.getAmount();
         double unitPayout = Math.max(0L, offer.getBuyPrice()) / (double) Math.max(1, offer.getAmount());
         List<SellSelection> candidates = new ArrayList<>();
@@ -443,7 +452,7 @@ public class ShopService {
         }
         if (selections.isEmpty()) return SellQuote.invalid("No sellable item with remaining durability is available.");
         return new SellQuote(selections, candidates, floorPayout(payout), offer.getAmount() - remaining,
-                remaining == 0 ? "" : "Only items with remaining durability can be sold.");
+                remaining == 0 ? "" : "Only items with remaining durability can be sold.", currency);
     }
 
     private ShopPurchaseResult failAfterPayment(Player player, ShopOffer offer, long price, PaymentReceipt payment,
@@ -462,10 +471,13 @@ public class ShopService {
                 message + " Payment was refunded.");
     }
 
+    private static ShopPurchaseResult currencyUnavailable() {
+        return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, "Wallet currency is unavailable or changed.");
+    }
+
     private PaymentReceipt charge(Player player, ShopOffer offer, long price, String payerSystemAccountId, String payerPluginIdentifier, String payeeSystemAccountId) {
         String reason = "Shop purchase: " + offer.getId();
-        String currency = offer.getCurrencyIdentifier().isBlank()
-                ? wallet.defaultCurrencyIdentifier() : offer.getCurrencyIdentifier();
+        String currency = offer.getCurrencyIdentifier();
         if (wallet.hasSystemAccountApi() && !currency.isBlank()) {
             String correlation = "shop:purchase:" + player.getDbID() + ":" + UUID.randomUUID();
             WalletBridge.WalletTransferCallResult result = payerSystemAccountId != null && !payerSystemAccountId.isBlank()
@@ -481,9 +493,7 @@ public class ShopService {
                             ? payerPluginIdentifier : "OZ - Shop");
         }
         if (payerSystemAccountId != null && !payerSystemAccountId.isBlank()) return new PaymentReceipt(new WalletBridge.WalletCallResult(false, "Wallet system-account API is required."), "", false, "OZ - Shop");
-        WalletBridge.WalletCallResult result = offer.getCurrencyIdentifier().isBlank()
-                ? wallet.withdrawDefault(player.getDbID(), price, reason, "OZ - Shop")
-                : wallet.withdraw(player.getDbID(), price, reason, offer.getCurrencyIdentifier(), "OZ - Shop");
+        WalletBridge.WalletCallResult result = wallet.withdraw(player.getDbID(), price, reason, currency, "OZ - Shop");
         return new PaymentReceipt(result, "", false, "OZ - Shop");
     }
 
@@ -496,9 +506,6 @@ public class ShopService {
                     payment.correlationId(), payment.correlationId() + ":refund", "Shop refund: " + offer.getId(),
                     payment.transferCreatorPluginIdentifier());
             return new WalletBridge.WalletCallResult(reversal.success(), reversal.message());
-        }
-        if (offer.getCurrencyIdentifier().isBlank()) {
-            return wallet.depositDefault(player.getDbID(), price, "Shop refund: " + offer.getId(), "OZ - Shop");
         }
         return wallet.deposit(player.getDbID(), price, "Shop refund: " + offer.getId(),
                 offer.getCurrencyIdentifier(), "OZ - Shop");
@@ -947,9 +954,11 @@ public class ShopService {
         private final long payout;
         private final int amount;
         private final String message;
+        private final String currency;
 
         private SellQuote(List<SellSelection> selections, List<SellSelection> candidates, long payout, int amount,
-                String message) {
+                String message, String currency) {
+            this.currency = currency;
             this.selections = List.copyOf(selections);
             this.candidates = List.copyOf(candidates);
             this.payout = payout;
@@ -957,8 +966,9 @@ public class ShopService {
             this.message = message == null ? "" : message;
         }
 
-        public static SellQuote invalid(String message) { return new SellQuote(List.of(), List.of(), 0L, 0, message); }
+        public static SellQuote invalid(String message) { return new SellQuote(List.of(), List.of(), 0L, 0, message, ""); }
         List<SellSelection> selections() { return selections; }
+        public String currency() { return currency; }
         public long payout() { return payout; }
         /** Trader-funded amount is capped at the equivalent Normal-modifier payout. */
         public long traderPayoutCap() {
@@ -971,7 +981,7 @@ public class ShopService {
         }
         public long worldModifierPremium() { return Math.max(0L, payout - traderPayoutCap()); }
         public SellQuote withoutPositiveModifierPremium() {
-            return new SellQuote(selections, candidates, traderPayoutCap(), amount, message);
+            return new SellQuote(selections, candidates, traderPayoutCap(), amount, message, currency);
         }
         public int amount() { return amount; }
         public String message() { return message; }
@@ -1028,7 +1038,7 @@ public class ShopService {
                 selectedAmount += selection.amount();
             }
             return new SellQuote(selected, candidates, selectedPayout, selectedAmount,
-                    selected.isEmpty() ? "No items selected." : "");
+                    selected.isEmpty() ? "No items selected." : "", currency);
         }
         ShopOffer payoutOffer(ShopOffer offer) {
             return offer.economyCopy(amount, offer.getBasePrice(), payout, offer.getSellPrice());

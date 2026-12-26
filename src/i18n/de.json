@@ -141,7 +141,7 @@
         "label": "Systemangebote-Datei"
       },
       "systemshopcurrency": {
-        "desc": "Zentrale Wallet-Währung für alle Systemshop-Angebote; leer nutzt Wallet-Standard oder alte Angebotswährung.",
+        "desc": "Währung für Shops und Händler ohne eigene Zuordnung. Ohne Angabe gilt die Standardwährung von Wallet.",
         "label": "Systemshop-Währung"
       },
       "systemshopenabled": {
@@ -158,6 +158,10 @@
       }
     },
     "shop": {
+      "currency": {
+        "change": "Währung ändern",
+        "failed": "Die Währung ist nicht verfügbar oder wurde geändert. Bitte öffne das Angebot erneut."
+      },
       "daily": {
         "sell": {
           "limit": {

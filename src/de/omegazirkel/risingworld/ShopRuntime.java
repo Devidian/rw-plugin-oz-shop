@@ -445,22 +445,24 @@ class ShopRuntime extends Plugin {
     }
 
     public ShopPurchaseResult purchase(Player player, String offerId, int quantity) {
-        return purchase(player, offerId, quantity, false);
+        return purchase(player, offerId, quantity, null);
     }
 
     public ShopPurchaseResult purchasePluginOfferAtTrader(Player player, Trader trader, String offerId, int quantity) {
-        if (trader == null || traderService == null || traderService.find(trader.npcId())
-                .filter(Trader::pluginShopEnabled).isEmpty()) {
+        trader = trader == null || traderService == null ? null
+                : traderService.find(trader.npcId()).filter(Trader::pluginShopEnabled).orElse(null);
+        if (trader == null) {
             return ShopPurchaseResult.failure(ShopErrorCode.OFFER_DISABLED, t.get("tc.shop.plugin.disabled", player));
         }
         ShopOffer offer = findOffer(offerId);
         if (offer == null || offer.isSystemOffer()) {
             return ShopPurchaseResult.failure(ShopErrorCode.OFFER_NOT_FOUND, t.get("tc.shop.no.offers", player));
         }
-        return purchase(player, offerId, quantity, true);
+        return purchase(player, offerId, quantity, trader);
     }
 
-    private ShopPurchaseResult purchase(Player player, String offerId, int quantity, boolean traderPluginShop) {
+    private ShopPurchaseResult purchase(Player player, String offerId, int quantity, Trader trader) {
+        boolean traderPluginShop = trader != null;
         ShopOffer offer = traderPluginShop ? findOffer(offerId)
                 : findSystemOfferFor(player, offerId).orElseGet(() -> findOffer(offerId));
         if (offer != null && offer.isSystemOffer() && !isSystemShopAvailableFor(player)) {
@@ -471,7 +473,9 @@ class ShopRuntime extends Plugin {
         }
         int effectiveQuantity = Math.max(1, quantity);
         String economyScope = ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null));
-        ShopOffer effectiveOffer = dynamicEconomyOffer(player, offer, effectiveQuantity);
+        ShopOffer effectiveOffer = offer != null && !offer.isSystemOffer()
+                ? pricedOffer(offer, trader == null ? zoneCurrency(player) : traderCurrency(trader))
+                : dynamicEconomyOffer(player, offer, effectiveQuantity);
         if (offer != null && offer.isSystemOffer() && economyStore != null
                 && !economyStore.canSellToPlayer(economyScope, effectiveOffer)) {
             return ShopPurchaseResult.failure(ShopErrorCode.OFFER_DISABLED,
@@ -481,7 +485,7 @@ class ShopRuntime extends Plugin {
                 ? service.purchase(player, offerId)
                 : offer.isSystemOffer()
                         ? service.purchase(player, effectiveOffer, 1)
-                        : service.purchase(player, offer, effectiveQuantity);
+                        : service.purchase(player, effectiveOffer, effectiveQuantity);
         if (result.success && result.offer != null && result.offer.isSystemOffer() && economyStore != null) {
             long price = 0L;
             try {
@@ -546,10 +550,66 @@ class ShopRuntime extends Plugin {
         return actorFaction != null && actorFaction == trader.factionId() && factions.canManage(player.getDbID());
     }
 
+    public String zoneCurrency(Player player) {
+        ShopZone zone = player == null ? null : currentShopZone(player).orElse(null);
+        return ShopZone.currencyFor(null, zone == null ? null : zone.getCurrency(), s.systemShopCurrency,
+                new WalletBridge(this).defaultCurrencyIdentifier());
+    }
+
+    public String traderCurrency(Trader trader) {
+        String zoneCurrency = null;
+        if (trader.currency() == null) {
+            Npc npc = World.getNpc(trader.npcId());
+            if (npc != null) {
+                ShopZone zone = listShopZones().stream().filter(candidate -> {
+                    Area area = Server.getArea(candidate.getAreaId());
+                    return area != null && area.isPointInArea(npc.getPosition());
+                }).min(java.util.Comparator.comparingLong(ShopZone::getAreaId)).orElse(null);
+                if (zone != null) zoneCurrency = zone.getCurrency();
+            }
+        }
+        return ShopZone.currencyFor(trader.currency(), zoneCurrency, s.systemShopCurrency,
+                new WalletBridge(this).defaultCurrencyIdentifier());
+    }
+
+    private static ShopOffer pricedOffer(ShopOffer offer, String currency) {
+        return offer.getCurrencyIdentifier().isBlank() ? offer.withCurrency(currency) : offer;
+    }
+
+    public boolean currentOfferCurrency(Player player, Trader trader, ShopOffer displayed) {
+        if (displayed == null || displayed.getCurrencyIdentifier().isBlank()) return false;
+        Trader current = trader == null || traderService == null ? null : traderService.find(trader.npcId()).orElse(null);
+        if (trader != null && current == null) return false;
+        ShopOffer offer;
+        if (displayed.isSystemOffer()) {
+            offer = current == null ? findSystemOfferFor(player, displayed.getId()).orElse(null)
+                    : findTraderOffer(current, displayed.getId()).orElse(null);
+        } else {
+            offer = findOffer(displayed.getId());
+            if (offer != null) offer = pricedOffer(offer, current == null ? zoneCurrency(player) : traderCurrency(current));
+        }
+        return offer != null && displayed.getCurrencyIdentifier().equalsIgnoreCase(
+                new WalletBridge(this).resolveCurrency(offer.getCurrencyIdentifier()));
+    }
+
+    public boolean setZoneCurrency(Player player, long areaId, String code) {
+        return player != null && player.isAdmin() && zoneService != null && code != null
+                && currentShopZone(player).filter(zone -> zone.getAreaId() == areaId).isPresent()
+                && new WalletBridge(this).resolveCurrency(code) != null && zoneService.setCurrency(areaId, code);
+    }
+
+    public Trader setTraderCurrency(Player player, long npcId, String code) {
+        if (player == null || !player.isAdmin() || traderService == null || code == null
+                || new WalletBridge(this).resolveCurrency(code) == null) return null;
+        return traderService.setCurrency(npcId, code).orElse(null);
+    }
+
     public List<ShopOffer> listTraderSystemOffers(Trader trader) {
         if (trader == null) return List.of();
         String file = trader.systemOffersFile().isBlank() ? "default-trader.json" : trader.systemOffersFile();
-        List<ShopOffer> offers = SystemOfferFile.load((Shop) this, file, s.generateDefinitionExports, s.systemShopCurrency);
+        String currency = traderCurrency(trader);
+        List<ShopOffer> offers = SystemOfferFile.load((Shop) this, file, s.generateDefinitionExports, "").stream()
+                .map(offer -> pricedOffer(offer, currency)).toList();
         if (trader.factionId() == 0) return offers;
         return offers.stream().filter(offer -> offer.getStockMode() == ShopStockMode.PLAYER_SUPPLIED
                 && offer.getDrainPercent() == 0.0d && offer.getDrainMax() == 0L && offer.getRestockMax() == 0L
@@ -563,6 +623,8 @@ class ShopRuntime extends Plugin {
         if (trader == null) return ShopPurchaseResult.failure(ShopErrorCode.OFFER_NOT_FOUND, "Trader not found.");
         ShopOffer offer = findTraderOffer(trader, offerId).orElse(null);
         if (offer == null) return ShopPurchaseResult.failure(ShopErrorCode.OFFER_NOT_FOUND, "Trader offer not found.");
+        if (new WalletBridge(this).resolveCurrency(offer.getCurrencyIdentifier()) == null)
+            return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.currency.failed", player));
         if (trader.factionId() > 0) {
             if (quantity <= 0 || (long) quantity * offer.getAmount() > Integer.MAX_VALUE
                     || !offer.canPlayerBuyFromSystem())
@@ -610,6 +672,8 @@ class ShopRuntime extends Plugin {
         if (trader == null) return ShopPurchaseResult.failure(ShopErrorCode.OFFER_NOT_FOUND, "Trader not found.");
         ShopOffer offer = findTraderOffer(trader, offerId).orElse(null);
         if (offer == null) return ShopPurchaseResult.failure(ShopErrorCode.OFFER_NOT_FOUND, "Trader offer not found.");
+        if (new WalletBridge(this).resolveCurrency(offer.getCurrencyIdentifier()) == null)
+            return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.currency.failed", player));
         if (trader.factionId() > 0) {
             if (quantity <= 0 || (long) quantity * offer.getAmount() > Integer.MAX_VALUE
                     || !offer.canPlayerSellToSystem())
@@ -628,9 +692,10 @@ class ShopRuntime extends Plugin {
             ShopService.SellQuote quote = selectedQuote == null ? service.quoteSell(player, factionOffer) : selectedQuote;
             if (!quote.sellable() || quote.amount() != factionOffer.getAmount())
                 return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, quote.message());
-            String currency = factionOffer.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                    : factionOffer.getCurrencyIdentifier();
-            if (currency == null || currency.isBlank() || !TraderService.hasSufficientBasePayoutBalance(
+            String currency = wallet.resolveCurrency(factionOffer.getCurrencyIdentifier());
+            if (currency == null || !currency.equalsIgnoreCase(quote.currency()))
+                return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.currency.failed", player));
+            if (!TraderService.hasSufficientBasePayoutBalance(
                     traderBalance(wallet, trader, currency), quote.traderPayoutCap()))
                 return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED,
                         t.get("tc.shop.trader.insufficient.balance", player));
@@ -664,8 +729,9 @@ class ShopRuntime extends Plugin {
         ShopService.SellQuote quote = selectedQuote == null ? service.quoteSell(player, effective) : selectedQuote;
         if (!quote.sellable()) return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, quote.message());
         WalletBridge wallet = new WalletBridge((Shop) this);
-        String currency = effective.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                : effective.getCurrencyIdentifier();
+        String currency = wallet.resolveCurrency(effective.getCurrencyIdentifier());
+        if (currency == null || !currency.equalsIgnoreCase(quote.currency()))
+            return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.currency.failed", player));
         String premiumCorrelation = "trader:" + trader.npcId() + ":modifier-premium:" + UUID.randomUUID();
         long premium = quote.worldModifierPremium();
         long traderBalance = traderBalance(wallet, trader, currency);
@@ -691,8 +757,7 @@ class ShopRuntime extends Plugin {
 
     public long traderBalance(Trader trader) {
         if (trader == null) return 0L;
-        String currency = s.systemShopCurrency.isBlank() ? new WalletBridge((Shop) this).defaultCurrencyIdentifier()
-                : s.systemShopCurrency;
+        String currency = traderCurrency(trader);
         return traderBalance(new WalletBridge((Shop) this), trader, currency);
     }
 
@@ -712,8 +777,9 @@ class ShopRuntime extends Plugin {
             return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.trader.replenish.failed", player));
         }
         WalletBridge wallet = new WalletBridge((Shop) this);
-        String currency = s.systemShopCurrency.isBlank() ? wallet.defaultCurrencyIdentifier() : s.systemShopCurrency;
-        if (currency.isBlank() || wallet.worldSystemAccountId().isBlank()) {
+        trader = traderService.find(trader.npcId()).orElse(null);
+        String currency = trader == null ? null : wallet.resolveCurrency(traderCurrency(trader));
+        if (currency == null || wallet.worldSystemAccountId().isBlank()) {
             return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.trader.replenish.failed", player));
         }
         WalletBridge.WalletTransferCallResult transfer = wallet.transferWorldToSystemIdempotent(trader.accountId(),
@@ -721,7 +787,7 @@ class ShopRuntime extends Plugin {
                 "OZ - Shop", "trader:" + trader.npcId() + ":replenish:" + UUID.randomUUID());
         return transfer.success()
                 ? ShopPurchaseResult.success(t.get("tc.shop.trader.replenished", player)
-                        .replace("PH_TRADER", trader.name()).replace("PH_AMOUNT", "1000"), null)
+                        .replace("PH_TRADER", trader.name()).replace("PH_AMOUNT", "1000 " + currency), null)
                 : ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.trader.replenish.failed", player));
     }
 
@@ -748,8 +814,7 @@ class ShopRuntime extends Plugin {
         ShopService.SellQuote quote = service.quoteSell(player, effective);
         if (!quote.sellable()) return "";
         WalletBridge wallet = new WalletBridge((Shop) this);
-        String currency = effective.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                : effective.getCurrencyIdentifier();
+        String currency = wallet.resolveCurrency(effective.getCurrencyIdentifier());
         return TraderService.hasSufficientBasePayoutBalance(traderBalance(wallet, trader, currency), quote.traderPayoutCap())
                 ? "" : t.get("tc.shop.trader.insufficient.balance", player);
     }
@@ -892,8 +957,8 @@ class ShopRuntime extends Plugin {
         long value = DynamicEconomyPricing.outboundValue(offer, state, state.stock(), s.dynamicEconomyEnabled);
         if (value <= 0L) return true;
         WalletBridge wallet = new WalletBridge((Shop) this);
-        String currency = offer.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                : offer.getCurrencyIdentifier();
+        String currency = wallet.resolveCurrency(offer.getCurrencyIdentifier());
+        if (currency == null) return false;
         WalletBridge.WalletTransferCallResult result = wallet.transferWorldToSystemIdempotent(trader.accountId(), value,
                 "Trader offer removal stock sale: " + offer.getId(), currency, "OZ - Shop",
                 "trader:" + trader.npcId() + ":offer-remove:" + removalId);
@@ -984,17 +1049,18 @@ class ShopRuntime extends Plugin {
             ShopEconomyStore.EconomyState state = economyStore.stateForWithoutTick(trader.economyScope(), offer);
             long value = DynamicEconomyPricing.outboundValue(offer, state, state.stock(), s.dynamicEconomyEnabled);
             if (value <= 0L) continue;
-            String currency = offer.getCurrencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                    : offer.getCurrencyIdentifier();
+            String currency = wallet.resolveCurrency(offer.getCurrencyIdentifier());
+            if (currency == null) return "Trader stock currency is unavailable.";
             WalletBridge.WalletTransferCallResult sale = wallet.creditSystemAccountIdempotent(trader.accountId(), value,
                     "Trader dissolution stock sale: " + offer.getId(), currency, "OZ - Shop",
-                    prefix + ":stock:" + currency + ":" + offer.getId());
+                    prefix + ":stock:" + offer.getId());
             if (!sale.success()) return failureDetail(sale.message(), "Trader stock settlement failed.");
         }
         for (WalletBridge.SystemBalanceInfo balance : wallet.systemAccountBalances(trader.accountId())) {
             if (balance.balance() <= 0L) continue;
-            String currency = balance.currencyIdentifier().isBlank() ? wallet.defaultCurrencyIdentifier()
-                    : balance.currencyIdentifier();
+            String currency = balance.currencyIdentifier();
+            if (currency.isBlank() || wallet.resolveCurrency(currency) == null)
+                return "Trader balance currency is unavailable.";
             WalletBridge.WalletTransferCallResult transfer = wallet.transferSystemToSystemIdempotent(trader.accountId(),
                     worldAccount, balance.balance(), "Trader dissolution: " + trader.name(), currency,
                     "OZ - Shop", prefix + ":balance:" + currency);
@@ -1026,7 +1092,9 @@ class ShopRuntime extends Plugin {
         return ShopPurchaseResult.success(t.get(key, player)
                 .replace("PH_AMOUNT", String.valueOf(offer.getAmount()))
                 .replace("PH_OFFER", ShopItemNames.label(offer.getItemName(), offer.getItemVariant(),
-                        offer.getTitle(player), player.getLanguage())), offer);
+                        offer.getTitle(player), player.getLanguage())) + " · "
+                + ("tc.shop.sale.completed".equals(key) ? offer.getBuyPrice() : offer.getSellPrice())
+                + " " + offer.getCurrencyIdentifier(), offer);
     }
 
     public ShopService.SellQuote sellQuote(Player player, ShopOffer offer, int quantity) {
@@ -1053,7 +1121,12 @@ class ShopRuntime extends Plugin {
         return service.listPluginOffers();
     }
     public List<ShopOffer> listPluginOffers(net.risingworld.api.objects.Player player) {
-        return service.listPluginOffers(player);
+        return listPluginOffers(player, null);
+    }
+
+    public List<ShopOffer> listPluginOffers(Player player, Trader trader) {
+        String currency = trader == null ? zoneCurrency(player) : traderCurrency(trader);
+        return service.listPluginOffers(player, currency);
     }
 
     public List<ShopOffer> listSystemOffers() {
@@ -1065,10 +1138,10 @@ class ShopRuntime extends Plugin {
             return listSystemOffers();
         }
         String offerFile = systemOffersFileFor(player);
-        if (offerFile.equals(s.systemOffersFile)) {
-            return listSystemOffers();
-        }
-        return SystemOfferFile.load((Shop) this, offerFile, s.generateDefinitionExports, s.systemShopCurrency);
+        List<ShopOffer> offers = offerFile.equals(s.systemOffersFile) ? listSystemOffers()
+                : SystemOfferFile.load((Shop) this, offerFile, s.generateDefinitionExports, "");
+        String currency = zoneCurrency(player);
+        return offers.stream().map(offer -> pricedOffer(offer, currency)).toList();
     }
 
     /** Returns the immutable complete-catalog base price for one concrete item unit, or zero when unpriced. */
@@ -1227,8 +1300,7 @@ class ShopRuntime extends Plugin {
         if (service == null || s == null) {
             return 0;
         }
-        List<ShopOffer> offers = SystemOfferFile.load((Shop) this, s.systemOffersFile, s.generateDefinitionExports,
-                s.systemShopCurrency);
+        List<ShopOffer> offers = SystemOfferFile.load((Shop) this, s.systemOffersFile, s.generateDefinitionExports, "");
         service.replaceSystemOffers(offers);
         refreshCompleteCatalogBaseUnitPrices();
         reconcileEconomyState();
@@ -1448,7 +1520,8 @@ class ShopRuntime extends Plugin {
     }
 
     public void sendOfferList(Player player) {
-        List<ShopOffer> offers = listOffers().stream()
+        List<ShopOffer> offers = java.util.stream.Stream.concat(
+                listSystemOffers(player).stream(), listPluginOffers(player).stream())
                 .filter(ShopOffer::isEnabled)
                 .filter(offer -> offer.isSystemOffer() ? isSystemShopAvailableFor(player) : isPluginShopAvailableFor(player))
                 .toList();
@@ -1458,9 +1531,7 @@ class ShopRuntime extends Plugin {
         }
         player.sendTextMessage(c.okay + t.get("tc.shop.title", player));
         for (ShopOffer offer : offers) {
-            String currency = offer.getCurrencyIdentifier().isBlank()
-                    ? t.get("tc.shop.default.currency", player)
-                    : offer.getCurrencyIdentifier();
+            String currency = offer.getCurrencyIdentifier();
             String label = offer.getItemName().isBlank() ? offer.getTitle(player)
                     : offer.getAmount() + "x "
                             + ShopItemNames.label(offer.getItemName(), offer.getItemVariant(), offer.getTitle(player),
@@ -1505,12 +1576,14 @@ class ShopRuntime extends Plugin {
                 refreshOpenShopOverlays(result);
             }
             WalletBridge wallet = new WalletBridge((Shop) this);
-            String currency = s.systemShopCurrency.isBlank() ? wallet.defaultCurrencyIdentifier() : s.systemShopCurrency;
             if (traderService != null && wallet.hasSystemAccountApi() && !wallet.worldSystemAccountId().isBlank()) {
                 for (Trader trader : listTraders()) {
+                    String currency = wallet.resolveCurrency(traderCurrency(trader));
+                    List<ShopOffer> offers = listTraderSystemOffers(trader).stream()
+                            .filter(offer -> wallet.resolveCurrency(offer.getCurrencyIdentifier()) != null).toList();
                     ShopEconomyStore.ScopeTickResult result = traderService.reconcileEconomy(trader,
-                            listTraderSystemOffers(trader), economyStore, wallet, currency, s.dynamicEconomyEnabled, force);
-                    EconomyReportService.report((Shop) this, t, s, result, listTraderSystemOffers(trader), trader,
+                            offers, economyStore, wallet, currency, s.dynamicEconomyEnabled, force);
+                    EconomyReportService.report((Shop) this, t, s, result, offers, trader,
                             s.dynamicEconomyEnabled);
                     refreshOpenShopOverlays(result);
                 }
@@ -1643,9 +1716,9 @@ class ShopRuntime extends Plugin {
             return false;
         }
         WalletBridge wallet = new WalletBridge((Shop) this);
-        String currency = s.systemShopCurrency.isBlank() ? wallet.defaultCurrencyIdentifier() : s.systemShopCurrency;
+        String currency = wallet.resolveCurrency(traderCurrency(trader));
         boolean accountReady = wallet.createSystemAccount(trader.accountId(), "TRADER", trader.name(), "OZ - Shop").success();
-        boolean funded = accountReady && !currency.isBlank() && wallet.transferWorldToSystemIdempotent(
+        boolean funded = accountReady && currency != null && wallet.transferWorldToSystemIdempotent(
                 trader.accountId(), 1000L, "Trader initial capital", currency,
                 "OZ - Shop", "trader:" + trader.npcId() + ":seed").success();
         if (!funded) {
@@ -1785,11 +1858,7 @@ class ShopRuntime extends Plugin {
         if (player == null || offerId == null || offerId.isBlank()) {
             return Optional.empty();
         }
-        String offerFile = systemOffersFileFor(player);
-        if (offerFile.equals(s.systemOffersFile)) {
-            return service.findOffer(offerId).filter(ShopOffer::isSystemOffer);
-        }
-        return SystemOfferFile.load((Shop) this, offerFile, s.generateDefinitionExports, s.systemShopCurrency).stream()
+        return listSystemOffers(player).stream()
                 .filter(offer -> offer.getId().equalsIgnoreCase(offerId.trim()))
                 .findFirst();
     }

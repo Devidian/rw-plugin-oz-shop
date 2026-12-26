@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import de.omegazirkel.risingworld.Shop;
 import de.omegazirkel.risingworld.OZTools;
 import de.omegazirkel.risingworld.shop.ShopEconomyStore;
+import de.omegazirkel.risingworld.shop.ShopErrorCode;
 import de.omegazirkel.risingworld.shop.FactionTraderBridge;
 import de.omegazirkel.risingworld.shop.ShopPlayerPreferences;
 import de.omegazirkel.risingworld.shop.ShopItemNames;
@@ -177,7 +178,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         if (trader == null && activeTab == Tab.PLUGIN && !plugin.isPluginShopAvailableFor(player)
                 && plugin.isSystemShopAvailableFor(player)) activeTab = Tab.SYSTEM;
         if (activeTab == Tab.ZONE && (trader == null
-                ? !player.isAdmin() || !plugin.isInValidArea(player) : !plugin.canManageTrader(player, trader))) {
+                ? !player.isAdmin() || !plugin.isInValidArea(player)
+                : !player.isAdmin() && !plugin.canManageTrader(player, trader))) {
             activeTab = player.isAdmin() ? Tab.ADMIN : Tab.SYSTEM;
         }
         selectedSystemAmountField = null;
@@ -287,7 +289,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             if (pluginVisible) panel.addChild(tab(t.get("tc.shop.ui.tab.plugin", player), systemVisible ? 194 : 24, 86, 170, Tab.PLUGIN));
             adminX = 24 + (systemVisible ? 170 : 0) + (pluginVisible ? 170 : 0);
         }
-        if (trader != null && plugin.canManageTrader(player, trader)) {
+        if (trader != null && (player.isAdmin() || plugin.canManageTrader(player, trader))) {
             panel.addChild(tab(t.get("tc.shop.trader.ui.tab.settings", player), adminX, 86, 170, Tab.ZONE));
             if (trader.factionId() == 0) panel.addChild(tab(t.get("tc.shop.trader.ui.tab.admin", player), adminX + 170, 86, 170, Tab.ADMIN));
         } else if (player.isAdmin() && trader == null) {
@@ -367,7 +369,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 setupSystemShop(List.of(), t.get("tc.shop.system.disabled", player));
             }
         } else if (activeTab == Tab.PLUGIN) {
-            setupOffers(plugin.listPluginOffers(player), t.get("tc.shop.ui.empty.plugin", player), OfferAction.BUY);
+            setupOffers(plugin.listPluginOffers(player, trader), t.get("tc.shop.ui.empty.plugin", player), OfferAction.BUY);
         } else {
             if (trader != null) setupTraderManagement(); else setupAdminTable();
         }
@@ -419,7 +421,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         OZUIElement entry = new OZUIElement();
         entry.setPivot(Pivot.UpperLeft);
         boolean factionAccount = trader.factionId() > 0;
-        entry.setSize(factionAccount ? 222 : 184, 24, false);
+        entry.setSize(factionAccount ? 286 : 248, 24, false);
         entry.style.marginRight.set(8);
         entry.style.marginTop.set(2);
         entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
@@ -435,15 +437,19 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         account.setTextAlign(TextAnchor.MiddleLeft);
         entry.addChild(account);
 
-        UILabel amount = label(String.valueOf(plugin.traderBalance(trader)), 12, Font.DefaultBold);
+        UILabel amount = label(traderBalanceLabel(trader), 12, Font.DefaultBold);
         amount.setPivot(Pivot.UpperRight);
-        amount.setPosition(factionAccount ? 214 : 176, 3, false);
-        amount.setSize(72, 18, false);
+        amount.setPosition(factionAccount ? 278 : 240, 3, false);
+        amount.setSize(136, 18, false);
         amount.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
         amount.setTextAlign(TextAnchor.MiddleRight);
         entry.addChild(amount);
         bar.addChild(entry);
         return bar;
+    }
+
+    private String traderBalanceLabel(Trader value) {
+        return plugin.traderBalance(value) + " " + plugin.traderCurrency(value);
     }
 
     private OZUIElement walletBalanceEntry(WalletBridge.CurrencyInfo currency, long balance) {
@@ -1336,7 +1342,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
 
     private String currencyIdentifier(ShopOffer offer) {
         if (offer == null || offer.getCurrencyIdentifier().isBlank()) {
-            return walletBridge.defaultCurrencyIdentifier();
+            return t.get("tc.shop.currency.failed", player);
         }
         return offer.getCurrencyIdentifier();
     }
@@ -1346,17 +1352,24 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private ShopPurchaseResult buyOffer(ShopOffer offer, int quantity) {
+        if (!plugin.currentOfferCurrency(player, trader, offer)) return currencyFailure();
         if (trader == null) return plugin.purchase(player, offer.getId(), quantity);
         return offer.isSystemOffer() ? plugin.traderPurchase(player, trader, offer.getId(), quantity)
                 : plugin.purchasePluginOfferAtTrader(player, trader, offer.getId(), quantity);
     }
 
+    private ShopPurchaseResult currencyFailure() {
+        return ShopPurchaseResult.failure(ShopErrorCode.PAYMENT_FAILED, t.get("tc.shop.currency.failed", player));
+    }
+
     private ShopPurchaseResult sellOffer(ShopOffer offer, int quantity) {
+        if (!plugin.currentOfferCurrency(player, trader, offer)) return currencyFailure();
         return trader == null ? plugin.sell(player, offer.getId(), quantity)
                 : plugin.traderSell(player, trader, offer.getId(), quantity);
     }
 
     private ShopPurchaseResult sellOffer(ShopOffer offer, int quantity, ShopService.SellQuote quote) {
+        if (!plugin.currentOfferCurrency(player, trader, offer)) return currencyFailure();
         return trader == null ? plugin.sell(player, offer.getId(), quantity, quote)
                 : plugin.traderSell(player, trader, offer.getId(), quantity, quote);
     }
@@ -2063,6 +2076,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                     rebuild();
                 }));
 
+        addCurrencyButton(zone, 486, 284);
         addZoneLabel(18, 254, t.get("tc.shop.ui.zone.systemshop.label", player));
         body.addChild(systemShopModeButton(zone, -1, 18, 284));
         body.addChild(systemShopModeButton(zone, 0, 140, 284));
@@ -2107,6 +2121,30 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         body.addChild(label);
     }
 
+    private void addCurrencyButton(ShopZone zone, int x, int y) {
+        if (!player.isAdmin()) return;
+        Trader target = trader;
+        String assignment = target == null ? zone.getCurrency() : target.currency();
+        String effective = target == null ? plugin.zoneCurrency(player) : plugin.traderCurrency(target);
+        String label = t.get("tc.shop.currency.change", player) + " · " + effective;
+        body.addChild(zoneButton(label, x, y, 250, event -> {
+            boolean opened = walletBridge.selectCurrency(player, assignment == null ? effective : assignment,
+                    true, choice -> {
+                        boolean saved;
+                        if (target == null) {
+                            saved = plugin.setZoneCurrency(player, zone.getAreaId(), choice);
+                        } else {
+                            Trader updated = plugin.setTraderCurrency(player, target.npcId(), choice);
+                            saved = updated != null;
+                            if (saved) trader = updated;
+                        }
+                        if (!saved) player.sendTextMessage(c.error + t.get("tc.shop.currency.failed", player));
+                        rebuild();
+                    }, () -> {});
+            if (!opened) player.sendTextMessage(c.error + t.get("tc.shop.currency.failed", player));
+        }));
+    }
+
     private void setupTraderSettings() {
         UILabel title = label(t.get("tc.shop.trader.ui.settings.title", player), 20, Font.DefaultBold);
         title.setPivot(Pivot.UpperLeft);
@@ -2115,7 +2153,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         body.addChild(title);
         addZoneLine(18, 56, t.get(trader.factionId() > 0 ? "tc.shop.trader.ui.faction.account"
                 : "tc.shop.trader.ui.account", player)
-                .replace("PH_BALANCE", String.valueOf(plugin.traderBalance(trader))));
+                .replace("PH_BALANCE", traderBalanceLabel(trader)));
+        addCurrencyButton(null, 486, 122);
+        if (!plugin.canManageTrader(player, trader)) return;
         addZoneLabel(18, 96, t.get("tc.shop.trader.ui.name", player));
         UITextField nameField = textField(trader.name());
         nameField.setPivot(Pivot.UpperLeft); nameField.setPosition(18, 122, false); nameField.setSize(320, 30, false);
@@ -2183,7 +2223,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         List<Trader> traders = plugin.listTraders();
         if (traders.isEmpty()) table.addRow(textOnlyRow(t.get("tc.shop.trader.ui.empty", player)));
         else for (Trader value : traders) table.addRow(new TableRow(Arrays.asList(labelCell(value.name(), 28f),
-                labelCell(String.valueOf(value.npcId()), 16f), labelCell(String.valueOf(plugin.traderBalance(value)), 20f),
+                labelCell(String.valueOf(value.npcId()), 16f), labelCell(traderBalanceLabel(value), 20f),
                 labelCell(value.createdBy(), 22f), new TableCell(traderTeleportButton(value), 14f))));
         body.addChild(table);
     }
