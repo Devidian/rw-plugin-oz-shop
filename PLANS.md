@@ -1,5 +1,8 @@
 # PLANS.md
 
+- [x] Add mode-based item browsing and shared offer sockets to the Systemshop and NPC trader overlays.
+- [ ] Verify Buy, Sell, Show all, search, tooltips and live stock updates with two open trader overlays on Development.
+
 - [x] Persist market assignments and bind purchase callbacks, sale quotes and refunds to the resolved currency.
 - [ ] Verify on Development with a trader inside a shop zone. Check inherited and explicit currencies, a stale quote, unavailable codes, inventory rollback and non-admin access.
 

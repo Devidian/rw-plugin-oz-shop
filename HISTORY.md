@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+Systemshop and NPC trader offers use item sockets with Buy/Sell mode, Show all, scoped stock and merchant price tooltips.
+
 ## [0.16.0] - 2026-12-26
 
 Shop zone and trader currency assignments, currency-aware quotes, payments and refunds. Requires OZ Tools 0.44.0 and multi-currency Wallet.

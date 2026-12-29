@@ -1,6 +1,7 @@
 package de.omegazirkel.risingworld.shop.ui;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,7 @@ import de.omegazirkel.risingworld.tools.ui.AdvancedButtonFactory;
 import de.omegazirkel.risingworld.tools.ui.AdvancedButton;
 import de.omegazirkel.risingworld.tools.ui.Dropdown;
 import de.omegazirkel.risingworld.tools.ui.DropdownOption;
+import de.omegazirkel.risingworld.tools.ui.ItemSlot;
 import de.omegazirkel.risingworld.tools.ui.OZUIElement;
 import de.omegazirkel.risingworld.tools.ui.BasePluginOverlayWithTabs;
 import de.omegazirkel.risingworld.tools.ui.AssetManager;
@@ -81,12 +83,18 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     private final WalletBridge walletBridge;
     private Trader trader;
     private Timer economyCountdownTimer;
+    private Timer inventoryRefreshTimer;
     private ShopZone pendingRemoveZone;
     private boolean pendingResetZoneStocks;
     private ShopOffer selectedSystemOffer;
     private OZUIElement systemOptions;
-    private OZUIElement selectedSystemCard;
-    private UILabel selectedSystemCardStockLabel;
+    private ItemSlot selectedSystemSlot;
+    private OZUIElement systemOfferList;
+    private List<ShopOffer> systemOffers = List.of();
+    private List<ShopOffer> visibleSystemOffers = List.of();
+    private String systemOffersEmptyText;
+    private List<InventoryStack> lastInventory = List.of();
+    private String systemAmountDraft;
     private UITextField selectedSystemAmountField;
     private UITextField zoneNameField;
     private UITextField zoneOfferFileField;
@@ -100,7 +108,20 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     private AdvancedButton selectedSystemSellButton;
     private int selectedSystemInventoryAmount;
     private String systemOfferFilter = "";
-    private boolean systemOffersInInventoryOnly;
+    private OfferAction tradingMode = OfferAction.BUY;
+    private boolean showAllSystemOffers;
+
+    private record InventoryStack(short type, int variant, String name, int count) {
+        static InventoryStack of(Item item) {
+            String name = switch (item) {
+                case Item.ObjectItem object -> object.getObjectName();
+                case Item.ConstructionItem construction -> construction.getConstructionName();
+                case Item.ClothingItem clothing -> clothing.getClothingName();
+                default -> item.getName();
+            };
+            return new InventoryStack(item.getTypeID(), item.getVariant(), name, item.getStack());
+        }
+    }
 
     private enum Tab {
         SYSTEM,
@@ -170,6 +191,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     @Override
     protected void rebuild() {
         stopEconomyCountdown();
+        stopInventoryRefresh();
+        systemOfferList = null;
         if (trader == null && (activeTab == Tab.SYSTEM || activeTab == Tab.PLUGIN) && !plugin.isShopAvailableFor(player)) {
             activeTab = player.isAdmin() ? Tab.ADMIN : Tab.SYSTEM;
         }
@@ -194,8 +217,12 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         selectedSystemInventoryAmount = 0;
         super.rebuild();
         setupEconomyCountdown();
-        setupWalletBalanceBar();
-        setupBody();
+        List<ShopOffer> system = trader != null ? plugin.listTraderSystemOffers(trader)
+                : plugin.isSystemShopAvailableFor(player) ? plugin.listSystemOffers(player) : List.of();
+        List<ShopOffer> plugins = (trader == null ? plugin.isPluginShopAvailableFor(player) : trader.pluginShopEnabled())
+                ? plugin.listPluginOffers(player, trader) : List.of();
+        setupWalletBalanceBar(system, plugins);
+        setupBody(system, plugins);
         setupRemoveConfirmation();
         setupZoneStockResetConfirmation();
     }
@@ -314,6 +341,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             activeTab = tab;
             if (activeTab != Tab.SYSTEM) {
                 selectedSystemOffer = null;
+                systemAmountDraft = null;
             }
             rebuild();
         });
@@ -345,7 +373,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         return button;
     }
 
-    private void setupBody() {
+    private void setupBody(List<ShopOffer> system, List<ShopOffer> plugins) {
         body = new OZUIElement();
         body.setPivot(Pivot.UpperLeft);
         body.setPosition(24, 124, false);
@@ -363,133 +391,50 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             setupAdminTable();
         } else if (activeTab == Tab.SYSTEM) {
             if (trader != null || plugin.isSystemShopAvailableFor(player)) {
-                setupSystemShop(trader == null ? plugin.listSystemOffers(player) : plugin.listTraderSystemOffers(trader),
+                setupSystemShop(system,
                         t.get(trader == null ? "tc.shop.ui.empty.system" : "tc.shop.trader.ui.empty.system", player));
             } else {
                 setupSystemShop(List.of(), t.get("tc.shop.system.disabled", player));
             }
         } else if (activeTab == Tab.PLUGIN) {
-            setupOffers(plugin.listPluginOffers(player, trader), t.get("tc.shop.ui.empty.plugin", player), OfferAction.BUY);
+            setupOffers(plugins, t.get("tc.shop.ui.empty.plugin", player), OfferAction.BUY);
         } else {
             if (trader != null) setupTraderManagement(); else setupAdminTable();
         }
     }
 
-    private void setupWalletBalanceBar() {
-        List<WalletBridge.CurrencyInfo> currencies = walletBridge.listCurrencies();
-        OZUIElement bar = new OZUIElement();
-        bar.setPivot(Pivot.UpperLeft);
-        bar.setPosition(0, -34, false);
-        bar.style.width.set(100, Unit.Percent);
-        bar.style.height.set(28, Unit.Pixel);
-        bar.style.display.set(DisplayStyle.Flex);
-        bar.style.flexDirection.set(FlexDirection.Row);
-        bar.style.flexWrap.set(Wrap.NoWrap);
-        bar.style.alignItems.set(Align.Center);
-        bar.style.justifyContent.set(Justify.FlexStart);
-        bar.setBackgroundColor(0, 0, 0, 0);
-
-        boolean added = false;
-        for (WalletBridge.CurrencyInfo currency : currencies) {
-            WalletBridge.BalanceInfo balance = walletBridge.balance(player.getDbID(), currency.identifier());
-            if (!balance.success()) {
-                continue;
-            }
-            bar.addChild(walletBalanceEntry(currency, balance.balance()));
-            added = true;
-        }
-        if (added) {
-            panel.addChild(bar);
-        }
+    private void setupWalletBalanceBar(List<ShopOffer> system, List<ShopOffer> plugins) {
+        var codes = java.util.stream.Stream.concat(system.stream(), plugins.stream())
+                .filter(ShopOffer::isEnabled).map(ShopOffer::getCurrencyIdentifier)
+                .filter(code -> !code.isBlank()).distinct().toList();
+        if (codes.isEmpty()) return;
+        String accountId = null;
+        String heading = null;
         if (trader != null) {
-            panel.addChild(traderBalanceBar());
+            boolean faction = trader.factionId() > 0;
+            accountId = faction ? new FactionTraderBridge(plugin).accountId(trader.factionId()) : trader.accountId();
+            heading = t.get(faction ? "tc.shop.trader.ui.faction.account.label"
+                    : "tc.shop.trader.ui.account.label", player);
         }
-    }
-
-    private OZUIElement traderBalanceBar() {
-        OZUIElement bar = new OZUIElement();
-        bar.setPivot(Pivot.UpperLeft);
-        bar.setPosition(0, -34, false);
-        bar.style.width.set(100, Unit.Percent);
-        bar.style.height.set(28, Unit.Pixel);
-        bar.style.display.set(DisplayStyle.Flex);
-        bar.style.flexDirection.set(FlexDirection.Row);
-        bar.style.alignItems.set(Align.Center);
-        bar.style.justifyContent.set(Justify.FlexEnd);
-        bar.setBackgroundColor(0, 0, 0, 0);
-
-        OZUIElement entry = new OZUIElement();
-        entry.setPivot(Pivot.UpperLeft);
-        boolean factionAccount = trader.factionId() > 0;
-        entry.setSize(factionAccount ? 286 : 248, 24, false);
-        entry.style.marginRight.set(8);
-        entry.style.marginTop.set(2);
-        entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
-        entry.setBorder(1);
-        entry.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
-        entry.setBorderEdgeRadius(4, false);
-
-        UILabel account = label(t.get(factionAccount ? "tc.shop.trader.ui.faction.account.label"
-                : "tc.shop.trader.ui.account.label", player), 12, Font.DefaultBold);
-        account.setPivot(Pivot.UpperLeft);
-        account.setPosition(10, 3, false);
-        account.setSize(factionAccount ? 130 : 92, 18, false);
-        account.setTextAlign(TextAnchor.MiddleLeft);
-        entry.addChild(account);
-
-        UILabel amount = label(traderBalanceLabel(trader), 12, Font.DefaultBold);
-        amount.setPivot(Pivot.UpperRight);
-        amount.setPosition(factionAccount ? 278 : 240, 3, false);
-        amount.setSize(136, 18, false);
-        amount.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
-        amount.setTextAlign(TextAnchor.MiddleRight);
-        entry.addChild(amount);
-        bar.addChild(entry);
-        return bar;
+        UIElement balances = walletBridge.commerceBalances(player, panel, codes, accountId, heading);
+        if (balances != null) panel.addChild(balances);
     }
 
     private String traderBalanceLabel(Trader value) {
         return plugin.traderBalance(value) + " " + plugin.traderCurrency(value);
     }
 
-    private OZUIElement walletBalanceEntry(WalletBridge.CurrencyInfo currency, long balance) {
-        OZUIElement entry = new OZUIElement();
-        entry.setPivot(Pivot.UpperLeft);
-        entry.style.width.set(104, Unit.Pixel);
-        entry.style.height.set(24, Unit.Pixel);
-        entry.style.marginLeft.set(8);
-        entry.style.marginTop.set(2);
-        entry.setBackgroundColor(ShopTheme.color("shop.balanceBackground", 0x1414148C));
-        entry.setBorder(1);
-        entry.setBorderColor(ShopTheme.color("shop.balanceBorder", 0xF2BF3F7A));
-        entry.setBorderEdgeRadius(4, false);
-
-        TextureAsset iconAsset = currency.iconKey().isBlank() ? AssetManager.getIcon(player, "coin-default")
-                : AssetManager.getIcon(player, currency.iconKey());
-        OZUIElement icon = new OZUIElement();
-        icon.setPivot(Pivot.UpperLeft);
-        icon.setPosition(6, 4, false);
-        icon.setSize(16, 16, false);
-        icon.setBackgroundColor(0, 0, 0, 0);
-        if (iconAsset != null) {
-            icon.style.backgroundImage.set(iconAsset);
-            icon.style.backgroundImageScaleMode.set(ScaleMode.ScaleToFit);
-        }
-        entry.addChild(icon);
-
-        UILabel amount = label(String.valueOf(balance), 12, Font.DefaultBold);
-        amount.setPivot(Pivot.UpperLeft);
-        amount.setPosition(28, 3, false);
-        amount.setSize(70, 18, false);
-        amount.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
-        amount.setTextAlign(TextAnchor.MiddleLeft);
-        entry.addChild(amount);
-        return entry;
-    }
-
-    private enum OfferAction {
+    enum OfferAction {
         BUY,
-        SELL
+        SELL;
+
+        boolean showsSystemOffer(boolean showAll, ShopOffer offer, ShopEconomyStore.EconomyState stock,
+                java.util.function.BooleanSupplier owned) {
+            if (!offer.isSystemOffer() || !offer.isEnabled()) return false;
+            if (showAll) return true;
+            if (this == SELL) return owned.getAsBoolean();
+            return offer.getStockMode() == ShopStockMode.STATIC || !stock.limited() || stock.stock() >= offer.getAmount();
+        }
     }
 
     private void setupOffers(List<ShopOffer> offers, String emptyText, OfferAction action) {
@@ -560,18 +505,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private void setupSystemShop(List<ShopOffer> offers, String emptyText) {
-        List<ShopOffer> enabled = offers.stream()
-                .filter(offer -> offer.isSystemOffer() && offer.isEnabled())
-                .toList();
-        if (selectedSystemOffer != null && enabled.stream()
-                .noneMatch(offer -> offer.getId().equalsIgnoreCase(selectedSystemOffer.getId()))) {
-            selectedSystemOffer = null;
-        }
-        List<ShopOffer> filtered = enabled.stream()
-                .filter(this::matchesSystemOfferFilter)
-                .filter(this::matchesSystemOfferInventoryFilter)
-                .toList();
-
+        systemOffers = offers.stream().filter(offer -> offer.isSystemOffer() && offer.isEnabled()).toList();
+        systemOffersEmptyText = emptyText;
         setupSystemSearch();
         UIScrollView scroll = new UIScrollView(ScrollViewMode.Vertical);
         scroll.setPivot(Pivot.UpperLeft);
@@ -597,21 +532,72 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         wrapper.style.justifyContent.set(Justify.FlexStart);
         scroll.addChild(wrapper);
 
-        if (filtered.isEmpty()) {
-            UILabel empty = label(enabled.isEmpty() ? emptyText : t.get("tc.shop.ui.empty.filter", player), 15,
-                    Font.Default);
+        systemOfferList = wrapper;
+        body.addChild(scroll);
+        systemOptions = systemOptionsPanel();
+        body.addChild(systemOptions);
+        refreshSystemOfferList();
+        if (!systemOffers.isEmpty()) startInventoryRefresh();
+    }
+
+    private void refreshSystemOfferList() {
+        if (systemOfferList == null) return;
+        List<Item> items = inventoryItems();
+        lastInventory = items.stream().map(InventoryStack::of).toList();
+        renderSystemOfferList(items);
+    }
+
+    private void renderSystemOfferList(List<Item> items) {
+        systemOfferList.removeAllChilds();
+        selectedSystemSlot = null;
+        List<ShopOffer> visible = new ArrayList<>();
+        for (ShopOffer offer : systemOffers) {
+            if (!matchesSystemOfferFilter(offer)) continue;
+            ShopOffer displayOffer = plugin.configuredSystemOffer(player, offer);
+            ShopEconomyStore.EconomyState stock = economyStateFor(displayOffer);
+            if (!tradingMode.showsSystemOffer(showAllSystemOffers, displayOffer, stock,
+                    () -> items.stream().anyMatch(item -> matchesInventoryItem(item, displayOffer)))) continue;
+            visible.add(offer);
+            systemOfferList.addChild(systemOfferCard(offer, displayOffer, stock));
+        }
+        visibleSystemOffers = List.copyOf(visible);
+
+        if (selectedSystemOffer != null && selectedSystemSlot == null) {
+            selectedSystemOffer = null;
+            systemAmountDraft = null;
+        }
+        if (visibleSystemOffers.isEmpty()) {
+            UILabel empty = label(systemOffers.isEmpty() ? systemOffersEmptyText : t.get("tc.shop.ui.empty.filter", player),
+                    15, Font.Default);
             empty.setPivot(Pivot.UpperLeft);
             empty.setPosition(12, 12, false);
             empty.setSize(90, 40, true);
             empty.setTextWrap(true);
-            wrapper.addChild(empty);
-        } else {
-            for (ShopOffer offer : filtered) {
-                wrapper.addChild(systemOfferCard(offer));
-            }
+            systemOfferList.addChild(empty);
         }
-        body.addChild(scroll);
-        setupSystemOptions(filtered);
+        refreshSystemOptions();
+    }
+
+    private void startInventoryRefresh() {
+        inventoryRefreshTimer = new Timer(1f, 1f, -1, () -> {
+            if (player.getAttribute("oz.shop.ui.overlay") != this) {
+                stopInventoryRefresh();
+                return;
+            }
+            if (tradingMode != OfferAction.SELL && selectedSystemOffer == null) return;
+            List<Item> items = inventoryItems();
+            List<InventoryStack> inventory = items.stream().map(InventoryStack::of).toList();
+            if (inventory.equals(lastInventory)) return;
+            lastInventory = inventory;
+            if (tradingMode == OfferAction.SELL && !showAllSystemOffers) renderSystemOfferList(items);
+            else refreshSystemOptions();
+        });
+        inventoryRefreshTimer.start();
+    }
+
+    private void stopInventoryRefresh() {
+        if (inventoryRefreshTimer != null && !inventoryRefreshTimer.isKilled()) inventoryRefreshTimer.kill();
+        inventoryRefreshTimer = null;
     }
 
     private void setupSystemSearch() {
@@ -631,8 +617,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         AdvancedButton apply = AdvancedButtonFactory.defaultButton(t.get("tc.shop.ui.search.apply", player), event -> {
             searchField.getCurrentText(player, text -> {
                 systemOfferFilter = text == null ? "" : text.trim();
-                selectedSystemOffer = null;
-                rebuild();
+                refreshSystemOfferList();
             });
         });
         apply.setPivot(Pivot.UpperLeft);
@@ -642,137 +627,125 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
 
         AdvancedButton clear = AdvancedButtonFactory.defaultButton(t.get("tc.shop.ui.search.clear", player), event -> {
             systemOfferFilter = "";
-            selectedSystemOffer = null;
-            rebuild();
+            searchField.setText("");
+            refreshSystemOfferList();
         });
         clear.setPivot(Pivot.UpperLeft);
         clear.setPosition(440, 8, false);
         clear.setSize(92, 30, false);
         body.addChild(clear);
 
-        AdvancedButton inventoryOnly = AdvancedButtonFactory.defaultButton(
-                t.get(systemOffersInInventoryOnly
-                        ? "tc.shop.ui.inventory.filter.active"
-                        : "tc.shop.ui.inventory.filter", player), event -> {
-                    systemOffersInInventoryOnly = !systemOffersInInventoryOnly;
-                    selectedSystemOffer = null;
+        AdvancedButton mode = AdvancedButtonFactory.defaultButton(tradingModeLabel(), button -> {
+            tradingMode = tradingMode == OfferAction.BUY ? OfferAction.SELL : OfferAction.BUY;
+            rebuild();
+        });
+        mode.setPivot(Pivot.UpperLeft);
+        mode.setPosition(544, 8, false);
+        mode.setSize(148, 30, false);
+        body.addChild(mode);
+
+        AdvancedButton showAll = AdvancedButtonFactory.defaultButton(
+                t.get(showAllSystemOffers ? "tc.shop.ui.trading.all.active" : "tc.shop.ui.trading.all", player), event -> {
+                    showAllSystemOffers = !showAllSystemOffers;
                     rebuild();
                 });
-        inventoryOnly.setPivot(Pivot.UpperLeft);
-        inventoryOnly.setPosition(544, 8, false);
-        inventoryOnly.setSize(220, 30, false);
-        if (systemOffersInInventoryOnly) {
-            inventoryOnly.setBackgroundColor(ShopTheme.color("shop.inventoryFilterActive", 0x1E6628F4));
+        showAll.setPivot(Pivot.UpperLeft);
+        showAll.setPosition(702, 8, false);
+        showAll.setSize(98, 30, false);
+        if (showAllSystemOffers) {
+            showAll.setBackgroundColor(ShopTheme.color("shop.inventoryFilterActive", 0x1E6628F4));
         }
-        body.addChild(inventoryOnly);
+        body.addChild(showAll);
         if (hasEditableOfferFile()) {
             AdvancedButton add = AdvancedButtonFactory.defaultButton(t.get("tc.shop.editor.add", player), event -> selectOfferToAdd());
-            add.setPivot(Pivot.UpperLeft); add.setPosition(776, 8, false); add.setSize(180, 30, false);
+            add.setPivot(Pivot.UpperLeft); add.setPosition(812, 8, false); add.setSize(180, 30, false);
             add.setBorderEdgeRadius(3, false);
             styleResetButton(add);
             body.addChild(add);
         }
     }
 
-    private OZUIElement systemOfferCard(ShopOffer offer) {
-        ShopOffer displayOffer = plugin.configuredSystemOffer(player, offer);
+    private String tradingModeLabel() {
+        String mode = t.get(tradingMode == OfferAction.BUY ? "tc.shop.ui.buy" : "tc.shop.ui.sell", player);
+        return t.get("tc.shop.ui.trading.mode", player).replace("PH_MODE", mode);
+    }
+
+    private OZUIElement systemOfferCard(ShopOffer offer, ShopOffer displayOffer, ShopEconomyStore.EconomyState stock) {
         boolean selected = selectedSystemOffer != null && offer.getId().equalsIgnoreCase(selectedSystemOffer.getId());
+        ShopOffer pricedOffer = trader == null ? plugin.dynamicEconomyOffer(player, displayOffer, 1)
+                : plugin.dynamicTraderOffer(trader, displayOffer, 1);
+        String buyPrice = offerUnitPrice(pricedOffer, OfferAction.BUY);
+        String sellPrice = offerUnitPrice(pricedOffer, OfferAction.SELL);
+
         OZUIElement card = new OZUIElement();
         card.setPivot(Pivot.UpperLeft);
-        card.style.width.set(248, Unit.Pixel);
-        card.style.height.set(168, Unit.Pixel);
-        card.style.marginLeft.set(6);
-        card.style.marginRight.set(6);
-        card.style.marginTop.set(6);
-        card.style.marginBottom.set(10);
-        card.setPadding(12);
-        card.setBackgroundColor(selected
-                ? ShopTheme.color("shop.cardSelectedBackground", 0x2D2619EF) : ShopTheme.color("shop.cardNormalBackground", 0x191614EF));
-        card.setBorder(selected ? 2 : 1);
-        card.setBorderColor(selected
-                ? ShopTheme.color("shop.cardSelectedBorder", 0xF2BF3FE5) : ShopTheme.color("shop.cardBorder", 0xF2BF3F6B));
-        card.setBorderEdgeRadius(6, false);
-        card.setClickable(true);
+        card.setSize(116, 100, false);
+        card.style.flexShrink.set(0);
+        card.style.marginLeft.set(4);
+        card.style.marginRight.set(4);
+        card.style.marginTop.set(4);
+        card.style.marginBottom.set(4);
 
-        OZUIElement icon = offerIcon(displayOffer);
-        icon.setPosition(12, 54, false);
-        card.addChild(icon);
-
-        UILabel title = label(offerTitle(displayOffer), 15, Font.DefaultBold);
-        title.setPivot(Pivot.UpperLeft);
-        title.setPosition(12, 12, false);
-        title.setSize(220, 38, false);
-        title.setTextWrap(true);
-        title.setTextAlign(TextAnchor.UpperLeft);
-        card.addChild(title);
-
-        UILabel stock = label(t.get("tc.shop.ui.stock", player)
-                .replace("PH_STOCK", stockLabel(displayOffer, economyStateFor(displayOffer))), 12, Font.Default);
-        stock.setPivot(Pivot.UpperLeft);
-        stock.setPosition(58, 54, false);
-        stock.setSize(172, 20, false);
-        stock.setFontColor(ShopTheme.color("shop.textMuted", 0xC8C0B2FF));
-        card.addChild(stock);
-
-        UILabel mode = label(stockModeLabel(displayOffer.getStockMode()), 11, Font.Default);
-        mode.setPivot(Pivot.UpperLeft);
-        mode.setPosition(58, 72, false);
-        mode.setSize(172, 18, false);
-        mode.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
-        card.addChild(mode);
-
-        if (displayOffer.usesPlayerSellLimits()) {
-            UILabel limits = label(sellLimitLabel(displayOffer), 11, Font.Default);
-            limits.setPivot(Pivot.UpperLeft);
-            limits.setPosition(58, 90, false);
-            limits.setSize(172, 18, false);
-            limits.setFontColor(ShopTheme.color("shop.textSecondary", 0xAFA89AFF));
-            card.addChild(limits);
-        }
-
-        int priceY = 116;
-        if (displayOffer.canPlayerBuyFromSystem()) {
-            UILabel buyPrice = label(t.get("tc.shop.ui.buy.price", player)
-                    .replace("PH_PRICE", offerUnitPrice(displayOffer, OfferAction.BUY)), 13, Font.DefaultBold);
-            buyPrice.setPivot(Pivot.UpperLeft);
-            buyPrice.setPosition(12, priceY, false);
-            buyPrice.setSize(220, 22, false);
-            buyPrice.setFontColor(ShopTheme.color("shop.textAccent", 0xF2C766FF));
-            card.addChild(buyPrice);
-            priceY += 24;
-        }
-
-        if (displayOffer.canPlayerSellToSystem()) {
-            UILabel sellPrice = label(t.get("tc.shop.ui.sell.price", player)
-                    .replace("PH_PRICE", offerUnitPrice(displayOffer, OfferAction.SELL)), 13, Font.DefaultBold);
-            sellPrice.setPivot(Pivot.UpperLeft);
-            sellPrice.setPosition(12, priceY, false);
-            sellPrice.setSize(220, 22, false);
-            sellPrice.setFontColor(ShopTheme.color("shop.textPositive", 0x9FE2A0FF));
-            card.addChild(sellPrice);
-        }
-
-        card.setClickAction(event -> {
-            if (selectedSystemCard != null && selectedSystemCard != card) {
-                applySystemCardStyle(selectedSystemCard, false);
+        ItemSlot slot = new ItemSlot(116, 76);
+        slot.setAbsolute();
+        slot.setPivot(Pivot.UpperLeft);
+        slot.setPosition(0, 0, false);
+        slot.showCustom(ShopOfferIcons.resolve(player, displayOffer), stockCountLabel(displayOffer, stock),
+                systemOfferTooltip(displayOffer, stock, buyPrice, sellPrice));
+        slot.setClickable(true);
+        applySystemCardStyle(slot, selected);
+        slot.setClickAction(event -> {
+            if (selectedSystemSlot != slot) {
+                if (selectedSystemSlot != null) applySystemCardStyle(selectedSystemSlot, false);
+                systemAmountDraft = null;
             }
             selectedSystemOffer = offer;
-            selectedSystemCard = card;
-            selectedSystemCardStockLabel = stock;
-            applySystemCardStyle(card, true);
+            selectedSystemSlot = slot;
+            applySystemCardStyle(slot, true);
             refreshSystemOptions();
         });
-        if (selected) {
-            selectedSystemCard = card;
-            selectedSystemCardStockLabel = stock;
-        }
+        card.addChild(slot);
+
+        boolean buying = tradingMode == OfferAction.BUY;
+        UILabel price = label(buying ? buyPrice : sellPrice, 13, Font.DefaultBold);
+        price.setPickable(false);
+        price.setRichTextEnabled(false);
+        price.setBackgroundColor(ShopTheme.color("shop.optionsBackground", 0x0F0F0CEA));
+        price.setPivot(Pivot.UpperLeft);
+        price.setPosition(0, 76, false);
+        price.setSize(116, 24, false);
+        price.setTextAlign(TextAnchor.MiddleCenter);
+        price.setFontColor(priceColor(tradingMode));
+        card.addChild(price);
+        if (selected) selectedSystemSlot = slot;
         return card;
     }
 
-    private void setupSystemOptions(List<ShopOffer> enabled) {
-        systemOptions = systemOptionsPanel();
-        body.addChild(systemOptions);
-        renderSystemOptions(systemOptions, enabled);
+    private String systemOfferTooltip(ShopOffer offer, ShopEconomyStore.EconomyState stock,
+            String buyPrice, String sellPrice) {
+        return String.join("\n",
+                "<align=center><b>" + offerTitle(offer) + "</b></align>", "",
+                "<align=left>" + t.get("tc.shop.ui.stock", player).replace("PH_STOCK",
+                        "<b>" + stockLabel(offer, stock) + "</b>"),
+                t.get("tc.shop.ui.stock.mode", player).replace("PH_MODE", stockModeLabel(offer.getStockMode())),
+                sellLimitTooltip(offer), "",
+                t.get("tc.shop.ui.trading.purchase", player).replace("PH_PRICE", tooltipPrice(sellPrice, OfferAction.SELL)),
+                t.get("tc.shop.ui.trading.sale", player).replace("PH_PRICE", tooltipPrice(buyPrice, OfferAction.BUY))
+                        + "</align>");
+    }
+
+    private static int priceColor(OfferAction action) {
+        return action == OfferAction.BUY ? ShopTheme.color("shop.textAccent", 0xF2C766FF)
+                : ShopTheme.color("shop.textPositive", 0x9FE2A0FF);
+    }
+
+    private static String tooltipPrice(String price, OfferAction action) {
+        return String.format(Locale.ROOT, "<color=#%06X><b>%s</b></color>", priceColor(action) >>> 8, price);
+    }
+
+    private String stockCountLabel(ShopOffer offer, ShopEconomyStore.EconomyState stock) {
+        return offer.getStockMode() == ShopStockMode.STATIC || !stock.limited()
+                ? t.get("tc.shop.ui.stock.unlimited", player) : Long.toString(stock.stock());
     }
 
     private OZUIElement systemOptionsPanel() {
@@ -793,17 +766,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     private void refreshSystemOptions() {
-        if (systemOptions == null || body == null) {
-            rebuild();
-            return;
-        }
         systemOptions.removeAllChilds();
-        List<ShopOffer> enabled = (trader == null ? plugin.listSystemOffers(player) : plugin.listTraderSystemOffers(trader)).stream()
-                .filter(offer -> offer.isSystemOffer() && offer.isEnabled())
-                .filter(this::matchesSystemOfferFilter)
-                .filter(this::matchesSystemOfferInventoryFilter)
-                .toList();
-        renderSystemOptions(systemOptions, enabled);
+        renderSystemOptions(systemOptions, visibleSystemOffers);
     }
 
     private void renderSystemOptions(OZUIElement options, List<ShopOffer> enabled) {
@@ -870,7 +834,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         amountLabel.setSize(72, 24, false);
         options.addChild(amountLabel);
 
-        UITextField amountField = textField(String.valueOf(effectiveOffer.getAmount()));
+        String amountText = systemAmountDraft == null ? String.valueOf(effectiveOffer.getAmount()) : systemAmountDraft;
+        UITextField amountField = textField(amountText);
         amountField.setPivot(Pivot.UpperLeft);
         amountField.setPosition(360, 12, false);
         amountField.setSize(92, 30, false);
@@ -878,8 +843,9 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         selectedSystemAmountField = amountField;
         selectedSystemEffectiveOffer = effectiveOffer;
 
-        String buyDisabled = buyDisabledReason(effectiveOffer, 1);
-        String sellDisabled = sellDisabledReason(effectiveOffer, 1);
+        int quantity = quantityForAmount(effectiveOffer, amountText);
+        String buyDisabled = buyDisabledReason(effectiveOffer, quantity);
+        String sellDisabled = sellDisabledReason(effectiveOffer, quantity);
         String statusText = economyDisabledLabel(buyDisabled, sellDisabled);
         selectedSystemStatusLabel = label(statusText, 11, Font.Default);
         selectedSystemStatusLabel.setPivot(Pivot.UpperLeft);
@@ -907,7 +873,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             buy.setBorder(1);
             buy.setBorderEdgeRadius(3, false);
             selectedSystemBuyButton = buy;
-            updateSelectedSystemBuyButton(String.valueOf(effectiveOffer.getAmount()));
+            updateSelectedSystemBuyButton(amountText);
             optionActions.addChild(buy);
         }
 
@@ -922,7 +888,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         options.addChild(inventory);
 
         selectedSystemBuyPreviewLabel = label(
-                systemBuyPreviewText(effectiveOffer, String.valueOf(effectiveOffer.getAmount())),
+                systemBuyPreviewText(effectiveOffer, amountText),
                 12, Font.DefaultBold);
         selectedSystemBuyPreviewLabel.setPivot(Pivot.UpperLeft);
         selectedSystemBuyPreviewLabel.setPosition(592, 17, false);
@@ -931,7 +897,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         options.addChild(selectedSystemBuyPreviewLabel);
 
         selectedSystemSellPreviewLabel = label(
-                systemSellPreviewText(effectiveOffer, String.valueOf(effectiveOffer.getAmount())),
+                systemSellPreviewText(effectiveOffer, amountText),
                 12, Font.DefaultBold);
         selectedSystemSellPreviewLabel.setPivot(Pivot.UpperLeft);
         selectedSystemSellPreviewLabel.setPosition(592, 57, false);
@@ -944,7 +910,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                     event -> executeSystemAction(effectiveOffer, amountField, true));
 
             selectedSystemSellButton = sell;
-            updateSelectedSystemSellButton(String.valueOf(effectiveOffer.getAmount()));
+            updateSelectedSystemSellButton(amountText);
             optionActions.addChild(sell);
         }
 
@@ -1294,26 +1260,12 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         }
     }
 
-    private String offerUnitPrice(ShopOffer offer, OfferAction action) {
-        ShopOffer pricedOffer = offer.isSystemOffer()
-                ? (trader == null ? plugin.dynamicEconomyOffer(player, offer, 1) : plugin.dynamicTraderOffer(trader, offer, 1))
-                : offer;
-        double units = Math.max(1, pricedOffer.getAmount());
-        try {
-            if (offer.isSystemOffer() && action == OfferAction.SELL) {
-                return formatUnitAmount(Math.max(0.0d, systemUnitPrice(pricedOffer, action))) + " " + currencyIdentifier(offer)
-                        + t.get("tc.shop.ui.unit.price.suffix", player);
-            }
-            double price = offer.isSystemOffer()
-                    ? systemUnitPrice(pricedOffer, action)
-                    : (action == OfferAction.SELL
-                            ? pricedOffer.getBuyPrice() / units
-                            : pricedOffer.getPrice(player) / units);
-            return formatUnitAmount(Math.max(0.0d, price)) + " " + currencyIdentifier(offer)
-                    + t.get("tc.shop.ui.unit.price.suffix", player);
-        } catch (RuntimeException ex) {
-            return t.get("tc.shop.ui.price.error", player);
-        }
+    private String offerUnitPrice(ShopOffer pricedOffer, OfferAction action) {
+        boolean supported = action == OfferAction.BUY ? pricedOffer.canPlayerBuyFromSystem()
+                : pricedOffer.canPlayerSellToSystem();
+        if (!supported) return t.get("tc.shop.ui.trading.price.unavailable", player);
+        return formatUnitAmount(Math.max(0.0d, systemUnitPrice(pricedOffer, action))) + " "
+                + currencyIdentifier(pricedOffer);
     }
 
     private static double systemUnitPrice(ShopOffer pricedOffer, OfferAction action) {
@@ -1404,7 +1356,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 && ShopPlayerPreferences.pluginPurchaseSuccessMessageEnabled(player)) {
             player.showSuccessMessageBox(t.get("tc.shop.ui.title", player), result.message);
         }
-        rebuild();
+        if (!result.success) rebuild();
     }
 
     private void showPluginPurchaseConfirmation(ShopOffer offer) {
@@ -1449,21 +1401,19 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 ? sellOffer(offer, quantity)
                 : buyOffer(offer, quantity);
         player.sendTextMessage((result.success ? c.okay : c.error) + result.message);
-        if (result.success) {
-            rebuild();
-            return;
-        }
-        refreshSelectedSystemTradeState(offer);
+        if (result.success) systemAmountDraft = null;
+        else refreshSystemOfferList();
     }
 
     private void completeSystemAction(ShopOffer offer, int quantity, boolean sellToSystem, ShopService.SellQuote quote) {
         if (!sellToSystem || !quote.sellable()) {
-            refreshSelectedSystemTradeState(offer);
+            refreshSystemOfferList();
             return;
         }
         ShopPurchaseResult result = sellOffer(offer, quantity, quote);
         player.sendTextMessage((result.success ? c.okay : c.error) + result.message);
-        if (result.success) rebuild(); else refreshSelectedSystemTradeState(offer);
+        if (result.success) systemAmountDraft = null;
+        else refreshSystemOfferList();
     }
 
     private void showConditionSellConfirmation(ShopOffer offer, int quantity, ShopService.SellQuote quote) {
@@ -1605,15 +1555,6 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         return localized == null || localized.isBlank() ? name : localized;
     }
 
-    private void refreshSelectedSystemTradeState(ShopOffer offer) {
-        ShopOffer effectiveOffer = plugin.configuredSystemOffer(player, offer);
-        if (selectedSystemCardStockLabel != null) {
-            selectedSystemCardStockLabel.setText(t.get("tc.shop.ui.stock", player)
-                    .replace("PH_STOCK", stockLabel(effectiveOffer, economyStateFor(effectiveOffer))));
-        }
-        refreshSystemOptions();
-    }
-
     public void onAmountFieldChanged(UITextField field, String newText) {
         if (field == null || field != selectedSystemAmountField || selectedSystemEffectiveOffer == null) {
             if (field != null && field == zoneNameField) {
@@ -1624,6 +1565,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             }
             return;
         }
+        systemAmountDraft = newText;
         if (selectedSystemBuyPreviewLabel != null) {
             selectedSystemBuyPreviewLabel.setText(systemBuyPreviewText(selectedSystemEffectiveOffer, newText));
         }
@@ -1640,22 +1582,25 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         updateSelectedSystemSellButton(newText);
     }
 
-    private int inventoryAmount(ShopOffer offer) {
-        if (offer == null) {
-            return 0;
-        }
+    private List<Item> inventoryItems() {
         Inventory inventory = player.getInventory();
-        int amount = 0;
+        List<Item> items = new ArrayList<>();
         for (SlotType slotType : SlotType.values()) {
             int slots = inventory.getSlotCount(slotType);
             for (int slot = 0; slot < slots; slot++) {
                 Item item = inventory.getItem(slot, slotType);
-                if (ShopItemNames.matches(item, offer.getItemName(), offer.getItemVariant(), offer.getItemTypeId())) {
-                    amount += Math.max(0, item.getStack());
-                }
+                if (item != null && item.isValid() && item.getStack() > 0) items.add(item);
             }
         }
-        return amount;
+        return items;
+    }
+
+    private static boolean matchesInventoryItem(Item item, ShopOffer offer) {
+        return ShopItemNames.matches(item, offer.getItemName(), offer.getItemVariant(), offer.getItemTypeId());
+    }
+
+    private int inventoryAmount(ShopOffer offer) {
+        return inventoryItems().stream().filter(item -> matchesInventoryItem(item, offer)).mapToInt(Item::getStack).sum();
     }
 
     private String stockLabel(ShopOffer offer, ShopEconomyStore.EconomyState state) {
@@ -1893,16 +1838,19 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 || displayOffer.getTitle(player).toLowerCase(Locale.ROOT).contains(filter);
     }
 
-    private boolean matchesSystemOfferInventoryFilter(ShopOffer offer) {
-        return !systemOffersInInventoryOnly || inventoryAmount(offer) > 0;
-    }
-
-    private void applySystemCardStyle(OZUIElement card, boolean selected) {
-        card.setBackgroundColor(selected
-                ? ShopTheme.color("shop.cardSelectedBackground", 0x2D2619EF) : ShopTheme.color("shop.cardNormalBackground", 0x191614EF));
+    private void applySystemCardStyle(ItemSlot card, boolean selected) {
         card.setBorder(selected ? 2 : 1);
         card.setBorderColor(selected
                 ? ShopTheme.color("shop.cardSelectedBorder", 0xF2BF3FE5) : ShopTheme.color("shop.cardBorder", 0xF2BF3F6B));
+    }
+
+    private String sellLimitTooltip(ShopOffer offer) {
+        String unlimited = t.get("tc.shop.ui.stock.unlimited", player);
+        long personal = offer.usesPlayerSellLimits() ? offer.getPerPlayerDailySellLimit() : 0L;
+        long global = offer.usesPlayerSellLimits() ? offer.getGlobalDailySellLimit() : 0L;
+        return t.get("tc.shop.ui.limit.tooltip", player)
+                .replace("PH_PLAYER", personal > 0 ? Long.toString(personal) : unlimited)
+                .replace("PH_GLOBAL", global > 0 ? Long.toString(global) : unlimited);
     }
 
     private String sellLimitLabel(ShopOffer offer) {
@@ -2572,16 +2520,34 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     public void close() {
-        stopEconomyCountdown();
+        stopRefreshTimers();
         super.close();
     }
 
+    public void stopRefreshTimers() {
+        stopEconomyCountdown();
+        stopInventoryRefresh();
+        systemOfferList = null;
+    }
+
+    public void refreshCommerce() {
+        if (activeTab == Tab.SYSTEM || activeTab == Tab.PLUGIN) rebuild();
+    }
+
     /** Rebuild only an overlay whose displayed stock belongs to the completed scope. */
+    public void refreshAfterTrade(String scope) {
+        if (matchesCommerceScope(scope)) refreshCommerce();
+    }
+
     public void refreshAfterEconomyTick(String scope) {
-        if (scope == null || scope.isBlank()) return;
+        if (matchesCommerceScope(scope)) rebuild();
+    }
+
+    private boolean matchesCommerceScope(String scope) {
+        if (scope == null || scope.isBlank()) return false;
         String displayedScope = trader == null
                 ? plugin.currentShopZone(player).map(ShopEconomyStore::scopeFor).orElse("global")
                 : trader.economyScope();
-        if (scope.equals(displayedScope)) rebuild();
+        return scope.equals(displayedScope);
     }
 }

@@ -13,7 +13,7 @@ Manage system offer files, trader state, dynamic economy, zones and export route
 - [`TraderAppearance`](../../src/de/omegazirkel/risingworld/shop/TraderAppearance.java) — generated visual attributes, clothing application and appearance checks. [Seeded tests](../../src-test/de/omegazirkel/risingworld/shop/TraderAppearanceTest.java) characterize selection.
 - [`ShopEconomyStore`](../../src/de/omegazirkel/risingworld/shop/ShopEconomyStore.java) — economy persistence.
 - [`SystemOfferFile`](../../src/de/omegazirkel/risingworld/shop/SystemOfferFile.java) — system offer input. The local [flat object parser](../../src/de/omegazirkel/risingworld/shop/JsonObjects.java) retains the established zone and offer formats. [Compatibility tests](../../src-test/de/omegazirkel/risingworld/shop/JsonObjectsCompatibilityTest.java) cover their distinct rules.
-- [`ShopOverlay`](../../src/de/omegazirkel/risingworld/shop/ui/ShopOverlay.java) — shop UI.
+- [`ShopOverlay`](../../src/de/omegazirkel/risingworld/shop/ui/ShopOverlay.java) renders scoped stock, Buy/Sell visibility and merchant-price tooltips with the shared Tools item socket.
 - [`ShopTraderRoute`](../../src/de/omegazirkel/risingworld/shop/web/ShopTraderRoute.java) — trader export route.
 - [Tests](../../src-test/de/omegazirkel/risingworld/shop/) cover repository behavior. Verify relevant scenarios before implementing changes.
 - [Repository index](../README.md) and [settings defaults](../../src/settings.default.json).
@@ -21,3 +21,5 @@ Manage system offer files, trader state, dynamic economy, zones and export route
 ## Dependencies
 
 - `rw-plugin-oz-player-factions/factions` — optional faction trader integration. [Integration source](../../src/de/omegazirkel/risingworld/shop/FactionTraderBridge.java)
+
+- `rw-plugin-oz-wallet/runtime` — [ShopOverlay](../../src/de/omegazirkel/risingworld/shop/ui/ShopOverlay.java) uses commerceBalances. System and trader offers support Buy, Sell and Show all. Wallet sockets use enabled offers from the permitted assortments before search, stock and inventory filters.

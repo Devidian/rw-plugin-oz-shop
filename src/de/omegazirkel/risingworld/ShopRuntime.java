@@ -63,6 +63,7 @@ import net.risingworld.api.Plugin;
 import net.risingworld.api.Server;
 import net.risingworld.api.Timer;
 import net.risingworld.api.events.player.PlayerCommandEvent;
+import net.risingworld.api.events.player.PlayerDisconnectEvent;
 import net.risingworld.api.events.player.PlayerNpcInteractionEvent;
 import net.risingworld.api.events.player.PlayerSpawnEvent;
 import net.risingworld.api.events.player.ui.PlayerUITextFieldChangeEvent;
@@ -179,6 +180,9 @@ class ShopRuntime extends Plugin {
         if (webserverZonesRoute != null) { unregisterWebserverHandler(WEBSERVER_ZONES_ROUTE); webserverZonesRoute = null; }
         if (webserverTradersRoute != null) { unregisterWebserverHandler(WEBSERVER_TRADERS_ROUTE); webserverTradersRoute = null; }
         stopEconomyTimer();
+        for (Player player : Server.getAllPlayers()) {
+            if (player.getAttribute("oz.shop.ui.overlay") instanceof ShopOverlay overlay) overlay.close();
+        }
         if (service != null) {
             service.clear();
         }
@@ -214,6 +218,14 @@ class ShopRuntime extends Plugin {
         reloadSystemOffers();
         initializeEconomyScopes();
         syncEconomyTimer();
+    }
+
+    public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
+        Player player = event.getPlayer();
+        if (player.getAttribute("oz.shop.ui.overlay") instanceof ShopOverlay overlay) {
+            overlay.stopRefreshTimers();
+            player.deleteAttribute("oz.shop.ui.overlay");
+        }
     }
 
     public void onPlayerSpawnEvent(PlayerSpawnEvent event) {
@@ -495,6 +507,11 @@ class ShopRuntime extends Plugin {
             }
             economyStore.recordSystemSale(economyScope, result.offer, price);
         }
+        if (result.success) {
+            String scope = offer != null && offer.isSystemOffer() ? economyScope
+                    : trader == null ? null : trader.economyScope();
+            queueCommerceRefresh(player, scope, true);
+        }
         return localizedSystemTransactionResult(player, result, "tc.shop.purchase.completed");
     }
 
@@ -527,6 +544,9 @@ class ShopRuntime extends Plugin {
             economyStore.recordSystemBuy(ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null)),
                     player.getDbID(),
                     result.offer, result.offer.getBuyPrice());
+        }
+        if (result.success) {
+            queueCommerceRefresh(player, ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null)), true);
         }
         return localizedSystemTransactionResult(player, result, "tc.shop.sale.completed");
     }
@@ -648,6 +668,9 @@ class ShopRuntime extends Plugin {
             }
             if (!economyStore.finishFactionStock(operationId, result.success))
                 logger().error("Faction trader purchase stock compensation/finalization pending: " + operationId);
+            if (result.success) {
+                queueCommerceRefresh(player, trader.economyScope(), true);
+            }
             return localizedSystemTransactionResult(player, result, "tc.shop.purchase.completed");
         }
         ShopOffer effective = dynamicTraderOffer(trader, offer, quantity);
@@ -657,6 +680,9 @@ class ShopRuntime extends Plugin {
         ShopPurchaseResult result = service.purchaseFromSystemAccount(player, effective, 1, trader.accountId());
         if (result.success && economyStore != null) economyStore.recordSystemSale(trader.economyScope(), effective,
                 effective.getPrice(player));
+        if (result.success) {
+            queueCommerceRefresh(player, trader.economyScope(), true);
+        }
         return localizedSystemTransactionResult(player, result, "tc.shop.purchase.completed");
     }
 
@@ -714,6 +740,9 @@ class ShopRuntime extends Plugin {
             } finally { factionPayouts.remove(operationId); }
             if (!economyStore.finishFactionStock(operationId, result.success))
                 logger().error("Faction trader sale stock compensation/finalization pending: " + operationId);
+            if (result.success) {
+                queueCommerceRefresh(player, trader.economyScope(), true);
+            }
             return localizedSystemTransactionResult(player, result, "tc.shop.sale.completed");
         }
         ShopOffer effective = dynamicTraderOffer(trader, offer, quantity);
@@ -752,6 +781,9 @@ class ShopRuntime extends Plugin {
         }
         if (result.success && economyStore != null) economyStore.recordSystemBuy(trader.economyScope(), player.getDbID(),
                 effective, effective.getBuyPrice());
+        if (result.success) {
+            queueCommerceRefresh(player, trader.economyScope(), true);
+        }
         return localizedSystemTransactionResult(player, result, "tc.shop.sale.completed");
     }
 
@@ -916,9 +948,10 @@ class ShopRuntime extends Plugin {
             return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.not.allowed", player));
         String file = editorOfferFile(player, trader);
         if (file == null) return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.default.file", player));
+        String scope = trader == null ? ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null))
+                : trader.economyScope();
         boolean updated = new SystemOfferEditor((Shop) this).update(file, offer.getId(), values);
         if (updated && values != null && values.get("stock") instanceof Number stock && economyStore != null) {
-            String scope = trader == null ? ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null)) : trader.economyScope();
             updated = economyStore.configure(scope, offer.getId(), Math.max(0L, stock.longValue()),
                     offer.getDefaultDrainRate(), offer.getDefaultRefillRate());
         }
@@ -927,6 +960,7 @@ class ShopRuntime extends Plugin {
             // rebuilds so stock targets and dynamic card prices use the saved data.
             reloadSystemOffers();
         }
+        if (updated) queueCommerceRefresh(player, scope, false);
         return updated ? ShopPurchaseResult.success(t.get("tc.shop.editor.saved", player), null)
                 : ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.save.failed", player));
     }
@@ -1242,6 +1276,7 @@ class ShopRuntime extends Plugin {
         if (!updated) {
             return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.stock.update.failed", player));
         }
+        queueCommerceRefresh(player, scope, false);
         return ShopPurchaseResult.success(t.get("tc.shop.ui.admin.stock.reset.done", player)
                 .replace("PH_OFFER", offer.getId())
                 .replace("PH_STOCK", String.valueOf(Math.max(0L, targetStock))), offer);
@@ -1417,8 +1452,10 @@ class ShopRuntime extends Plugin {
         List<ShopOffer> offers = listSystemOffers(player).stream()
                 .filter(ShopOffer::isSystemOffer)
                 .toList();
-        int updated = economyStore.resetStocksToTarget(ShopEconomyStore.scopeFor(current.get()), offers);
+        String scope = ShopEconomyStore.scopeFor(current.get());
+        int updated = economyStore.resetStocksToTarget(scope, offers);
         reconcileEconomyState();
+        if (updated > 0) queueCommerceRefresh(player, scope, false);
         return ShopPurchaseResult.success(t.get("tc.shop.ui.zone.stocks.reset.done", player)
                 .replace("PH_COUNT", String.valueOf(updated)), null);
     }
@@ -1470,6 +1507,7 @@ class ShopRuntime extends Plugin {
         }
         String scope = ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null));
         boolean updated = economyStore.configure(scope, offer.getId(), stock, 0.0d, 0.0d);
+        if (updated) queueCommerceRefresh(player, scope, true);
         player.sendTextMessage((updated ? c.okay : c.error) + (updated
                 ? t.get("tc.shop.stock.updated", player)
                         .replace("PH_OFFER", offer.getId())
@@ -1512,7 +1550,11 @@ class ShopRuntime extends Plugin {
 
     private void openShopOverlay(Player player, Trader trader) {
         ShopOverlay existing = (ShopOverlay) player.getAttribute("oz.shop.ui.overlay");
-        if (existing != null) player.deleteAttribute("oz.shop.ui.overlay");
+        if (existing != null) {
+            existing.stopRefreshTimers();
+            player.removeUIElement(existing);
+            player.deleteAttribute("oz.shop.ui.overlay");
+        }
         ShopOverlay overlay = trader == null ? new ShopOverlay((Shop) this, player)
                 : new ShopOverlay((Shop) this, player, trader);
         player.addUIElement(overlay, UITarget.Modal);
@@ -1588,6 +1630,29 @@ class ShopRuntime extends Plugin {
                     refreshOpenShopOverlays(result);
                 }
             }
+        }
+    }
+
+    /** Refresh outside settlement so repaint failures cannot change the confirmed trade result. */
+    private void queueCommerceRefresh(Player actor, String scope, boolean refreshActor) {
+        int actorId = actor.getDbID();
+        try {
+            enqueue(() -> {
+                for (Player viewer : Server.getAllPlayers()) {
+                    if (!(viewer.getAttribute("oz.shop.ui.overlay") instanceof ShopOverlay overlay)) continue;
+                    try {
+                        if (viewer.getDbID() == actorId) {
+                            if (refreshActor) overlay.refreshCommerce();
+                        } else {
+                            overlay.refreshAfterTrade(scope);
+                        }
+                    } catch (RuntimeException ex) {
+                        logger().warn("Could not refresh open shop overlay: " + ex.getMessage());
+                    }
+                }
+            });
+        } catch (RuntimeException ex) {
+            logger().warn("Could not queue shop overlay refresh: " + ex.getMessage());
         }
     }
 

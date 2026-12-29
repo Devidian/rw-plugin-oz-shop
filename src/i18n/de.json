@@ -470,14 +470,9 @@
           "sell": "Der Systemshop kauft aktuell keine Gegenstände an.",
           "system": "Es sind keine Systemshop-Angebote verfügbar."
         },
-        "inventory": {
-          "$value": "Inventar: PH_AMOUNT",
-          "filter": {
-            "$value": "Nur Angebote im Besitz",
-            "active": "✓ Nur Angebote im Besitz"
-          }
-        },
+        "inventory": "Inventar: PH_AMOUNT",
         "limit": {
+          "tooltip": "Verkaufslimits:\n  Spieler: PH_PLAYER/Tag\n  Global : PH_GLOBAL/Tag",
           "global": "global PH_LIMIT/Tag",
           "none": "♾️/Tag",
           "player": "Spieler PH_LIMIT/Tag"
@@ -577,6 +572,18 @@
           "sell": "Verkaufen",
           "system": "Systemshop",
           "zone": "Zone"
+        },
+        "trading": {
+          "all": {
+            "$value": "Zeige alle",
+            "active": "✓ Zeige alle"
+          },
+          "mode": "Modus: PH_MODE",
+          "price": {
+            "unavailable": "Nicht verfügbar"
+          },
+          "purchase": "Ankauf: PH_PRICE",
+          "sale": "Verkauf: PH_PRICE"
         },
         "tick": {
           "in": "in PH_TIME",

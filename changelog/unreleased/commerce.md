@@ -1,0 +1,1 @@
+- System and trader offers support Buy, Sell and Show all. Wallet sockets use enabled offers from the permitted assortments before search, stock and inventory filters.
