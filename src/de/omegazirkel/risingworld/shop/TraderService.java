@@ -198,6 +198,7 @@ public final class TraderService {
         long now = System.currentTimeMillis();
         long scheduledAt = economy.nextScopeTickAt(trader.economyScope());
         List<ShopEconomyStore.OfferTick> changes = new java.util.ArrayList<>();
+        int failedOffers = 0;
         for (ShopOffer offer : offers) {
             if (offer == null || !offer.isSystemOffer()) continue;
             String currency = offer.getCurrencyIdentifier().isBlank() ? currencyIdentifier : offer.getCurrencyIdentifier();
@@ -218,7 +219,10 @@ public final class TraderService {
                 if (value > 0L && !wallet.transferWorldToSystemIdempotent(trader.accountId(), value,
                         "Trader drain: " + offer.getId(), currency,
                         "OZ - Shop", "trader:" + trader.npcId() + ":drain:" + offer.getId() + ":"
-                                + scheduledAt).success()) continue;
+                                + scheduledAt).success()) {
+                    failedOffers++;
+                    continue;
+                }
                 stock -= drain;
             }
             if (restock > 0L) {
@@ -228,17 +232,21 @@ public final class TraderService {
                             trader.accountId(), wallet.worldSystemAccountId(), value, "Trader restock: " + offer.getId(),
                             currency, "OZ - Shop", "trader:" + trader.npcId() + ":restock:" + offer.getId()
                                     + ":" + scheduledAt);
-                    if (!payment.success()) restock = 0L;
+                    if (!payment.success()) {
+                        failedOffers++;
+                        restock = 0L;
+                    }
                 }
                 stock += restock;
             }
             if (drain > 0L || restock > 0L) {
                 if (economy.configure(trader.economyScope(), offer.getId(), stock, state.drainRate(), state.refillRate()))
                     changes.add(new ShopEconomyStore.OfferTick(offer.getId(), state.stock(), stock));
+                else failedOffers++;
             }
         }
         economy.completeScopeTick(trader.economyScope());
-        return new ShopEconomyStore.ScopeTickResult(trader.economyScope(), List.copyOf(changes), now);
+        return new ShopEconomyStore.ScopeTickResult(trader.economyScope(), List.copyOf(changes), now, failedOffers);
     }
 
     static long automaticDrainBase(ShopOffer offer, long stock, long targetStock) {

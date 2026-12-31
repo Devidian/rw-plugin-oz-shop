@@ -1,8 +1,8 @@
 # OZ - Shop
 
-Requires Rising World 0.9.4.5, OZ Tools 0.45.0 and OZ Wallet 0.13.0 for trades. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
+Requires Rising World 0.9.4.5, OZ Tools 0.46.0 and OZ Wallet 0.13.0 for trades. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
 
-Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.45.0 or later. Older Tools versions retain the existing appearance.
+Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.46.0 or later. Older Tools versions retain the existing appearance.
 
 **Build baseline:** JDK 25 (`--release 25`) and the bundled Rising World PluginAPI 0.9.4.5 JAR.
 
@@ -25,7 +25,7 @@ Sell condition details display item modifier names in the player's game language
 - synchronous purchase callbacks
 - lightweight `/shop` command for listing and buying offers
 
-`rw-plugin-oz-tools` 0.45.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
+`rw-plugin-oz-tools` 0.46.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
 
 ## Installation / Update Scope
 
@@ -56,6 +56,16 @@ shopZonesFile=shop-zones.json
 showShopZoneIndicator=true
 exposeShopZones=true
 ```
+
+## Online trader management
+
+Ingredient prices come from other offer files and use the configured unit base price. New custom offers use hybrid stock, one unit per tick and zero daily limits. Clothing colors are read-only.
+
+The Manager catalog includes game-defined variants without requiring a matching recipe or priced offer. The trader overview counts configured rows independently of draft validation.
+
+Server administrators can manage existing traders from Manager with a compatible OZ Tools GameConnector. Enable **Online Trader Management** in Shop settings or set `onlineTraderManagement` to `true` in the world settings. The default is disabled. See the [activation, file and recovery guide](docs/active/online-traders.md) for limits and compatibility.
+
+## System offers
 
 `systemOffersFile` points to an admin-editable JSON file in the plugin directory. On first run, `system-offers.default.json` is copied to that path when the file is missing.
 

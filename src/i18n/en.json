@@ -71,6 +71,7 @@
       "title": "Plugin Settings for PH_PLUGIN_NAME"
     },
     "setting": {
+      "onlinetradermanagement": { "label": "Online Trader Management", "desc": "Allows server administrators to manage traders in Manager." },
       "exposeshoptraders": { "label": "Expose shop traders", "desc": "Allows Manager read access to shop traders." },
       "dynamiceconomyenabled": {
         "desc": "Enables stock-based buy/sell price multipliers; stock rules stay active when disabled.",
@@ -664,6 +665,8 @@
       }
     }
   },
+  "tc.shop.editor.currency.inherit": "Inherit currency",
+  "tc.shop.editor.field.currency": "Currency",
   "tc.shop.editor.field.baseprice": "Base price",
   "tc.shop.editor.field.drainmax": "Drain maximum",
   "tc.shop.editor.field.drainpercent": "Drain percent",

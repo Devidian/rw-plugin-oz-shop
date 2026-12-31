@@ -7,6 +7,10 @@ Manage system offer files, trader state, dynamic economy, zones and export route
 
 ## Source and tests
 
+- [OnlineTraderService](../../src/de/omegazirkel/risingworld/shop/online/OnlineTraderService.java) dispatches opt-in, server-thread administration via [TraderConnector](../../src/de/omegazirkel/risingworld/shop/online/TraderConnector.java) and the existing Tools GameConnector. [TraderRequests](../../src/de/omegazirkel/risingworld/shop/online/TraderRequests.java) records durable mutation claims.
+- [OfferFiles](../../src/de/omegazirkel/risingworld/shop/online/OfferFiles.java) indexes [ingredient prices](../../src/de/omegazirkel/risingworld/shop/online/IngredientPrices.java), protects packaged files and checks stock compatibility before atomic publication. [OnlineOfferValidation](../../src/de/omegazirkel/risingworld/shop/OnlineOfferValidation.java) validates the flat format. [TraderClothing](../../src/de/omegazirkel/risingworld/shop/online/TraderClothing.java) applies slot changes. [TraderGameData](../../src/de/omegazirkel/risingworld/shop/TraderGameData.java) supplies game definitions and shares item and object variant IDs with validation through [SystemOfferFile](../../src/de/omegazirkel/risingworld/shop/SystemOfferFile.java).
+- [Activation and recovery](../../docs/active/online-traders.md), [validation tests](../../src-test/de/omegazirkel/risingworld/shop/OnlineOfferValidationTest.java) and [request tests](../../src-test/de/omegazirkel/risingworld/shop/online/TraderRequestsTest.java).
+
 - [TraderMapProvider](../../src/de/omegazirkel/risingworld/shop/TraderMapProvider.java) supplies live trader locations via the optional Tools MapLayers bridge.
 
 - [`TraderService`](../../src/de/omegazirkel/risingworld/shop/TraderService.java) — trader management.

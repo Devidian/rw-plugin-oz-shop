@@ -13,6 +13,7 @@
   "showShopZoneIndicator": "true",
   "systemOffersFile": "system-offers.json",
   "systemShopCurrency": "",
+  "onlineTraderManagement": "false",
   "pluginShopEnabled": "true",
   "systemShopEnabled": "true"
 }

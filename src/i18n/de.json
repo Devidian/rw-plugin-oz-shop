@@ -71,6 +71,7 @@
       "title": "Plugin Einstellungen für PH_PLUGIN_NAME"
     },
     "setting": {
+      "onlinetradermanagement": { "label": "Online-Händlerverwaltung", "desc": "Erlaubt Serveradministratoren die Händlerverwaltung im Manager." },
       "exposeshoptraders": { "label": "Händler bereitstellen", "desc": "Erlaubt dem Manager lesenden Zugriff auf Shop-Händler." },
       "dynamiceconomyenabled": {
         "desc": "Aktiviert lagerbasierte Kauf-/Verkaufspreis-Multiplikatoren; Lagerregeln bleiben auch bei deaktivierter Option aktiv.",
@@ -664,6 +665,8 @@
       }
     }
   },
+  "tc.shop.editor.currency.inherit": "Währung erben",
+  "tc.shop.editor.field.currency": "Währung",
   "tc.shop.editor.field.baseprice": "Basispreis",
   "tc.shop.editor.field.drainmax": "Abfluss Maximum",
   "tc.shop.editor.field.drainpercent": "Abfluss Prozent",

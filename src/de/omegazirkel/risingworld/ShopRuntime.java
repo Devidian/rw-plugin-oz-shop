@@ -14,7 +14,11 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.google.gson.JsonObject;
+
 import de.omegazirkel.risingworld.shop.PluginSettings;
+import de.omegazirkel.risingworld.shop.online.OnlineTraderService;
+import de.omegazirkel.risingworld.shop.online.TraderConnector;
 import de.omegazirkel.risingworld.shop.DynamicEconomyPricing;
 import de.omegazirkel.risingworld.shop.EconomyReportService;
 import de.omegazirkel.risingworld.shop.ShopEconomyStore;
@@ -119,6 +123,8 @@ class ShopRuntime extends Plugin {
     private static final String WEBSERVER_TRADERS_ROUTE = "traders";
     private ShopZoneRoute webserverZonesRoute;
     private ShopTraderRoute webserverTradersRoute;
+    private volatile TraderConnector traderConnector;
+    private OnlineTraderService onlineTraders;
 
     public static OZLogger logger() {
         return OZLogger.getInstance("OZ.Shop");
@@ -155,7 +161,10 @@ class ShopRuntime extends Plugin {
         PlayerPluginSettingsOverlay.registerPlayerPluginData(new ShopPlayerPluginData(getDescription("version")));
         PlayerPluginSettingsOverlay.registerPlayerPluginAdminSettings(
                 new PlayerPluginAdminSettings(name, getDescription("version"), () -> s.adminSettingsEntries(),
-                        s::initSettings));
+                        () -> {
+                            s.initSettings();
+                            if (traderConnector != null) traderConnector.changed();
+                        }));
         PluginInfoStatusProviders.registerProvider(
                 new ShopPluginInfoStatusProvider((Shop) this, getDescription("version")));
         syncEconomyTimer();
@@ -166,11 +175,25 @@ class ShopRuntime extends Plugin {
         } catch (LinkageError | RuntimeException unavailable) {
             logger().warn("Optional trader map unavailable " + unavailable);
         }
+        onlineTraders = new OnlineTraderService((Shop) this, traderService, economyStore, sqliteCon, s,
+                trader -> reconcileTrader(trader, new WalletBridge(this), true));
+        traderConnector = new TraderConnector(this::onlineTraderManagementEnabled, this::onlineTraderOperation);
+        traderConnector.start();
         logger().info(getName() + " Plugin is enabled version:" + getDescription("version"));
     }
 
     @Override
-    public void onDisable() {
+    public synchronized void onDisable() {
+        TraderConnector connector = traderConnector;
+        traderConnector = null;
+        if (connector != null) {
+            try {
+                connector.close();
+            } catch (RuntimeException | LinkageError failure) {
+                logger().warn("Online trader connector cleanup failed " + failure.getClass().getSimpleName());
+            }
+        }
+        onlineTraders = null;
         if (mapLayers != null) {
             try { mapLayers.close(); }
             catch (Exception | LinkageError failure) { logger().warn("Trader map cleanup failed " + failure); }
@@ -212,12 +235,45 @@ class ShopRuntime extends Plugin {
         logger().info("Native Shop routes registered at /" + WEBSERVER_ZONES_ROUTE + " and /" + WEBSERVER_TRADERS_ROUTE);
     }
 
-    public void onSettingsChanged(Path settingsPath) {
+    public synchronized void onSettingsChanged(Path settingsPath) {
         s.initSettings(settingsPath.toString());
+        if (traderConnector != null) traderConnector.changed();
         zoneService = new ShopZoneService((Shop) this, sqliteCon, s.shopZonesFile);
         reloadSystemOffers();
         initializeEconomyScopes();
         syncEconomyTimer();
+    }
+
+    public boolean onlineTraderManagementEnabled() {
+        return traderConnector != null && s != null && s.onlineTraderManagementAllowed();
+    }
+
+    public synchronized JsonObject onlineTraderOperation(String operation, JsonObject payload, String adminId,
+            String requestId) {
+        if (!onlineTraderManagementEnabled()) {
+            var disabled = new JsonObject();
+            disabled.addProperty("error", "disabled");
+            return disabled;
+        }
+        return onlineTraders.execute(operation, payload, adminId, requestId);
+    }
+
+    public void invalidateTraderManagement(String change, Trader trader) {
+        TraderConnector connector = traderConnector;
+        if (connector != null && s.onlineTraderManagement) {
+            try {
+                connector.invalidate(change, trader == null ? null : Long.toString(trader.npcId()));
+            } catch (RuntimeException | LinkageError failure) {
+                logger().warn("Online trader invalidation failed " + failure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    public void refreshTraderManagement(Trader trader) {
+        for (Player player : Server.getAllPlayers()) {
+            Object overlay = player.getAttribute("oz.shop.ui.overlay");
+            if (overlay instanceof ShopOverlay shopOverlay) shopOverlay.refreshTrader(trader);
+        }
     }
 
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
@@ -613,23 +669,30 @@ class ShopRuntime extends Plugin {
     }
 
     public boolean setZoneCurrency(Player player, long areaId, String code) {
-        return player != null && player.isAdmin() && zoneService != null && code != null
+        boolean updated = player != null && player.isAdmin() && zoneService != null && code != null
                 && currentShopZone(player).filter(zone -> zone.getAreaId() == areaId).isPresent()
                 && new WalletBridge(this).resolveCurrency(code) != null && zoneService.setCurrency(areaId, code);
+        if (updated) invalidateTraderManagement("traders", null);
+        return updated;
     }
 
     public Trader setTraderCurrency(Player player, long npcId, String code) {
         if (player == null || !player.isAdmin() || traderService == null || code == null
                 || new WalletBridge(this).resolveCurrency(code) == null) return null;
-        return traderService.setCurrency(npcId, code).orElse(null);
+        Trader updated = traderService.setCurrency(npcId, code).orElse(null);
+        if (updated != null) invalidateTraderManagement("traders", updated);
+        return updated;
     }
 
     public List<ShopOffer> listTraderSystemOffers(Trader trader) {
         if (trader == null) return List.of();
         String file = trader.systemOffersFile().isBlank() ? "default-trader.json" : trader.systemOffersFile();
+        return traderOffers(trader, SystemOfferFile.load((Shop) this, file, s.generateDefinitionExports, ""));
+    }
+
+    public List<ShopOffer> traderOffers(Trader trader, List<ShopOffer> definitions) {
         String currency = traderCurrency(trader);
-        List<ShopOffer> offers = SystemOfferFile.load((Shop) this, file, s.generateDefinitionExports, "").stream()
-                .map(offer -> pricedOffer(offer, currency)).toList();
+        List<ShopOffer> offers = definitions.stream().map(offer -> pricedOffer(offer, currency)).toList();
         if (trader.factionId() == 0) return offers;
         return offers.stream().filter(offer -> offer.getStockMode() == ShopStockMode.PLAYER_SUPPLIED
                 && offer.getDrainPercent() == 0.0d && offer.getDrainMax() == 0L && offer.getRestockMax() == 0L
@@ -669,6 +732,7 @@ class ShopRuntime extends Plugin {
             if (!economyStore.finishFactionStock(operationId, result.success))
                 logger().error("Faction trader purchase stock compensation/finalization pending: " + operationId);
             if (result.success) {
+                invalidateTraderManagement("stock", trader);
                 queueCommerceRefresh(player, trader.economyScope(), true);
             }
             return localizedSystemTransactionResult(player, result, "tc.shop.purchase.completed");
@@ -681,6 +745,7 @@ class ShopRuntime extends Plugin {
         if (result.success && economyStore != null) economyStore.recordSystemSale(trader.economyScope(), effective,
                 effective.getPrice(player));
         if (result.success) {
+            invalidateTraderManagement("stock", trader);
             queueCommerceRefresh(player, trader.economyScope(), true);
         }
         return localizedSystemTransactionResult(player, result, "tc.shop.purchase.completed");
@@ -741,6 +806,7 @@ class ShopRuntime extends Plugin {
             if (!economyStore.finishFactionStock(operationId, result.success))
                 logger().error("Faction trader sale stock compensation/finalization pending: " + operationId);
             if (result.success) {
+                invalidateTraderManagement("stock", trader);
                 queueCommerceRefresh(player, trader.economyScope(), true);
             }
             return localizedSystemTransactionResult(player, result, "tc.shop.sale.completed");
@@ -782,6 +848,7 @@ class ShopRuntime extends Plugin {
         if (result.success && economyStore != null) economyStore.recordSystemBuy(trader.economyScope(), player.getDbID(),
                 effective, effective.getBuyPrice());
         if (result.success) {
+            invalidateTraderManagement("stock", trader);
             queueCommerceRefresh(player, trader.economyScope(), true);
         }
         return localizedSystemTransactionResult(player, result, "tc.shop.sale.completed");
@@ -880,16 +947,23 @@ class ShopRuntime extends Plugin {
             if (npc != null) npc.setName(updated.name());
             if (updated.factionId() == 0) new WalletBridge((Shop) this).updateSystemAccountDisplayName(updated.accountId(), updated.name(), "OZ - Shop");
         }
+        if (updated != null) invalidateTraderManagement("traders", updated);
         return updated;
     }
 
     public Trader setTraderOffersFile(long npcId, String file) {
         Trader trader = traderService == null ? null : traderService.find(npcId).orElse(null);
-        return trader == null || trader.factionId() > 0 ? null : traderService.setSystemOffersFile(npcId, file).orElse(null);
+        Trader updated = trader == null || trader.factionId() > 0 ? null : traderService.setSystemOffersFile(npcId, file).orElse(null);
+        if (updated != null) invalidateTraderManagement("files", updated);
+        return updated;
     }
 
     public boolean offerFileExists(String file) { return new SystemOfferEditor((Shop) this).exists(file); }
-    public boolean createOfferFile(String file) { return new SystemOfferEditor((Shop) this).createEmpty(file); }
+    public boolean createOfferFile(String file) {
+        boolean created = new SystemOfferEditor((Shop) this).createEmpty(file);
+        if (created) invalidateTraderManagement("files", null);
+        return created;
+    }
     public String selectedSystemOfferFile(Player player) { return systemOffersFileFor(player); }
     public boolean canEditOfferFile(Player player, Trader trader) { return editorOfferFile(player, trader) != null; }
 
@@ -906,6 +980,7 @@ class ShopRuntime extends Plugin {
                         && offer.getItemVariant() == itemVariant).findFirst()
                         .ifPresent(offer -> economyStore.initializeFactionOffer(trader.economyScope(), offer));
             }
+            invalidateTraderManagement("files", trader);
             return ShopPurchaseResult.success(t.get("tc.shop.editor.added", player), null);
         }
         String key = result == SystemOfferEditor.AddResult.TARGET_READ_ONLY
@@ -935,6 +1010,7 @@ class ShopRuntime extends Plugin {
         if (!new SystemOfferEditor((Shop) this).remove(file, offer.getId()) || economyStore == null || !economyStore.deleteOffer(scope, offer.getId()))
             return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.remove.failed", player));
         if (trader == null) reloadSystemOffers();
+        invalidateTraderManagement("files", trader);
         return ShopPurchaseResult.success(t.get("tc.shop.editor.removed", player), null);
     }
 
@@ -951,6 +1027,7 @@ class ShopRuntime extends Plugin {
         String scope = trader == null ? ShopEconomyStore.scopeFor(currentShopZone(player).orElse(null))
                 : trader.economyScope();
         boolean updated = new SystemOfferEditor((Shop) this).update(file, offer.getId(), values);
+        if (updated) invalidateTraderManagement("files", trader);
         if (updated && values != null && values.get("stock") instanceof Number stock && economyStore != null) {
             updated = economyStore.configure(scope, offer.getId(), Math.max(0L, stock.longValue()),
                     offer.getDefaultDrainRate(), offer.getDefaultRefillRate());
@@ -973,6 +1050,7 @@ class ShopRuntime extends Plugin {
         if (file == null) return ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.default.file", player));
         boolean moved = new SystemOfferEditor((Shop) this).move(file, offer.getId(), direction);
         if (moved && trader == null) reloadSystemOffers();
+        if (moved) invalidateTraderManagement("files", trader);
         return moved ? ShopPurchaseResult.success(t.get("tc.shop.editor.order.saved", player), null)
                 : ShopPurchaseResult.failure(ShopErrorCode.INVALID_ARGUMENT, t.get("tc.shop.editor.order.boundary", player));
     }
@@ -1016,6 +1094,7 @@ class ShopRuntime extends Plugin {
             logger().error("Could not dissolve trader '" + trader.name() + "' (NPC " + trader.npcId() + "): " + failure);
             return traderDissolveFailure(player, failure);
         }
+        invalidateTraderManagement("traders", trader);
         if (deleteNpc) {
             Npc npc = World.getNpc(trader.npcId());
             if (npc != null && !npc.isDead()) npc.delete();
@@ -1608,7 +1687,7 @@ class ShopRuntime extends Plugin {
 
     private void reconcileEconomyState() { reconcileEconomyState(false); }
 
-    private void reconcileEconomyState(boolean force) {
+    private synchronized void reconcileEconomyState(boolean force) {
         if (economyStore != null && service != null) {
             economyStore.setTickIntervalHours(s.economyTickIntervalHours);
             for (ShopEconomyStore.ScopeTickResult result : (force
@@ -1620,17 +1699,26 @@ class ShopRuntime extends Plugin {
             WalletBridge wallet = new WalletBridge((Shop) this);
             if (traderService != null && wallet.hasSystemAccountApi() && !wallet.worldSystemAccountId().isBlank()) {
                 for (Trader trader : listTraders()) {
-                    String currency = wallet.resolveCurrency(traderCurrency(trader));
-                    List<ShopOffer> offers = listTraderSystemOffers(trader).stream()
-                            .filter(offer -> wallet.resolveCurrency(offer.getCurrencyIdentifier()) != null).toList();
-                    ShopEconomyStore.ScopeTickResult result = traderService.reconcileEconomy(trader,
-                            offers, economyStore, wallet, currency, s.dynamicEconomyEnabled, force);
-                    EconomyReportService.report((Shop) this, t, s, result, offers, trader,
-                            s.dynamicEconomyEnabled);
-                    refreshOpenShopOverlays(result);
+                    reconcileTrader(trader, wallet, force);
                 }
             }
         }
+    }
+
+    private ShopEconomyStore.ScopeTickResult reconcileTrader(Trader trader, WalletBridge wallet, boolean force) {
+        String currency = wallet.resolveCurrency(traderCurrency(trader));
+        List<ShopOffer> definitions = listTraderSystemOffers(trader);
+        List<ShopOffer> offers = definitions.stream()
+                .filter(offer -> wallet.resolveCurrency(offer.getCurrencyIdentifier()) != null).toList();
+        ShopEconomyStore.ScopeTickResult result = traderService.reconcileEconomy(trader,
+                offers, economyStore, wallet, currency, s.dynamicEconomyEnabled, force);
+        if (result.completedAt() > 0 && definitions.size() != offers.size())
+            result = new ShopEconomyStore.ScopeTickResult(result.scope(), result.changes(), result.completedAt(),
+                    result.failedOffers() + definitions.size() - offers.size());
+        EconomyReportService.report((Shop) this, t, s, result, offers, trader, s.dynamicEconomyEnabled);
+        refreshOpenShopOverlays(result);
+        if (result.completedAt() > 0) invalidateTraderManagement("cycle", trader);
+        return result;
     }
 
     /** Refresh outside settlement so repaint failures cannot change the confirmed trade result. */
@@ -1755,7 +1843,10 @@ class ShopRuntime extends Plugin {
         if (outfit.isEmpty()) return false;
         byte[] previous = npc.getClothes().serialize();
         TraderAppearance.applyTraderOutfit(npc, outfit);
-        if (traderService.saveClothing(trader.npcId(), npc.getClothes().serialize())) return true;
+        if (traderService.saveClothing(trader.npcId(), npc.getClothes().serialize())) {
+            invalidateTraderManagement("traders", trader);
+            return true;
+        }
         npc.getClothes().deserialize(previous);
         return false;
     }
@@ -1767,6 +1858,7 @@ class ShopRuntime extends Plugin {
         byte[] clothing = player.getClothes().serialize();
         if (!traderService.saveClothing(trader.npcId(), clothing)) return false;
         npc.getClothes().deserialize(clothing);
+        invalidateTraderManagement("traders", trader);
         return true;
     }
 
@@ -1782,6 +1874,7 @@ class ShopRuntime extends Plugin {
         }
         WalletBridge wallet = new WalletBridge((Shop) this);
         String currency = wallet.resolveCurrency(traderCurrency(trader));
+        invalidateTraderManagement("traders", trader);
         boolean accountReady = wallet.createSystemAccount(trader.accountId(), "TRADER", trader.name(), "OZ - Shop").success();
         boolean funded = accountReady && currency != null && wallet.transferWorldToSystemIdempotent(
                 trader.accountId(), 1000L, "Trader initial capital", currency,
@@ -1836,6 +1929,7 @@ class ShopRuntime extends Plugin {
             player.sendTextMessage(c.error + t.get("tc.shop.trader.create.failed", player));
             return false;
         }
+        invalidateTraderManagement("traders", trader);
         player.sendTextMessage(c.okay + t.get("tc.shop.trader.created", player)
                 .replace("PH_TRADER", trader.name()).replace("PH_ID", String.valueOf(trader.npcId())));
         return true;
@@ -1855,6 +1949,10 @@ class ShopRuntime extends Plugin {
                         ? economyStore.hasFactionState(trader.economyScope(), offer.getId())
                                 ? economyStore.stateForWithoutTick(trader.economyScope(), offer) : null
                         : economyStore.stateFor(trader.economyScope(), offer) : null;
+        return priceTraderOffer(offer, state, amount);
+    }
+
+    public ShopOffer priceTraderOffer(ShopOffer offer, ShopEconomyStore.EconomyState state, int amount) {
         DynamicEconomyPrices prices = dynamicEconomyPrices(offer, state, amount, s.dynamicEconomyEnabled);
         long sell = prices.sellPrice() <= prices.buyPrice() && offer.getBasePrice() > 0.0d
                 ? prices.buyPrice() + 1L : prices.sellPrice();

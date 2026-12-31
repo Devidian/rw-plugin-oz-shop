@@ -22,6 +22,7 @@ import de.omegazirkel.risingworld.shop.ShopPurchaseResult;
 import de.omegazirkel.risingworld.shop.ShopService;
 import de.omegazirkel.risingworld.shop.ShopStockMode;
 import de.omegazirkel.risingworld.shop.ShopZone;
+import de.omegazirkel.risingworld.shop.SystemOfferEditor;
 import de.omegazirkel.risingworld.shop.Trader;
 import de.omegazirkel.risingworld.shop.WalletBridge;
 import de.omegazirkel.risingworld.tools.Colors;
@@ -1019,6 +1020,31 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         UILabel title = label(t.get("tc.shop.editor.edit", player) + ": " + offerTitle(offer), 18, Font.DefaultBold);
         title.setPivot(Pivot.UpperLeft); title.setPosition(18, 14, false); title.setSize(650, 26, false); dialog.addChild(title);
         Map<String, UITextField> fields = new LinkedHashMap<>();
+        Long initialStock = trader != null && trader.factionId() > 0 ? null : economyStateFor(offer).stock();
+        String file = trader == null ? plugin.selectedSystemOfferFile(player) : trader.systemOffersFile();
+        var assignment = new SystemOfferEditor(plugin).assignedCurrency(file, offer.getId());
+        var currency = new java.util.concurrent.atomic.AtomicReference<>(assignment.orElse(""));
+        if (assignment.isPresent()) {
+            int x = 352;
+            int y = trader != null && trader.factionId() > 0 ? 56 : 428;
+            UILabel caption = label(t.get("tc.shop.editor.field.currency", player), 12, Font.Default);
+            caption.setPivot(Pivot.UpperLeft);
+            caption.setPosition(x, y, false);
+            caption.setSize(300, 18, false);
+            dialog.addChild(caption);
+            AdvancedButton picker = AdvancedButtonFactory.defaultButton(currencyLabel(currency.get()), null);
+            picker.setClickAction(event -> {
+                boolean opened = walletBridge.selectCurrency(player, currency.get(), true, choice -> {
+                    currency.set(choice);
+                    picker.setText(currencyLabel(choice));
+                }, () -> {});
+                if (!opened) player.sendTextMessage(c.error + t.get("tc.shop.currency.failed", player));
+            });
+            picker.setPivot(Pivot.UpperLeft);
+            picker.setPosition(x, y + 20, false);
+            picker.setSize(300, 28, false);
+            dialog.addChild(picker);
+        }
         String[] keys = trader != null && trader.factionId() > 0
                 ? new String[] { "stockLimit", "basePrice", "minPriceMultiplier", "maxPriceMultiplier", "spreadPercent",
                         "perPlayerDailySellLimit", "globalDailySellLimit" }
@@ -1027,7 +1053,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             String key = keys[index]; int column = index / 7; int row = index % 7; int x = 18 + column * 334; int y = 56 + row * 62;
             UILabel caption = label(t.get("tc.shop.editor.field." + key.toLowerCase(Locale.ROOT), player), 12, Font.Default); caption.setPivot(Pivot.UpperLeft); caption.setPosition(x, y, false); caption.setSize(300, 18, false); dialog.addChild(caption);
             if ("stockMode".equals(key)) continue;
-            UITextField field = textField(editorValue(offer, key)); field.setPivot(Pivot.UpperLeft); field.setPosition(x, y + 20, false); field.setSize(300, 28, false); field.setMaxCharacters(40); dialog.addChild(field); fields.put(key, field);
+            String initial = "stock".equals(key) ? String.valueOf(initialStock) : editorValue(offer, key);
+            UITextField field = textField(initial); field.setPivot(Pivot.UpperLeft); field.setPosition(x, y + 20, false); field.setSize(300, 28, false); field.setMaxCharacters(40); dialog.addChild(field); fields.put(key, field);
         }
         Dropdown modeDropdown = null;
         if (trader == null || trader.factionId() == 0) {
@@ -1042,10 +1069,22 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         Dropdown selectedMode = modeDropdown;
         UIElement save = AdvancedButtonFactory.ok(t.get("tc.shop.ui.save", player), event -> collectEditorFields(fields, new LinkedHashMap<>(), keys, 0, values -> {
             if (selectedMode != null) values.put("stockMode", selectedMode.getSelectedKey());
+            if (initialStock != null && initialStock.equals(values.get("stock"))) values.remove("stock");
+            if (assignment.isPresent() && !assignment.get().equals(currency.get())) {
+                if (!currency.get().isBlank() && walletBridge.resolveCurrency(currency.get()) == null) {
+                    player.sendTextMessage(c.error + t.get("tc.shop.currency.failed", player));
+                    return;
+                }
+                values.put("currency", currency.get());
+            }
             panel.removeChild(blocker); ShopPurchaseResult result = plugin.updateOffer(player, trader, offer, values);
             player.sendTextMessage((result.success ? c.okay : c.error) + result.message); if (result.success) rebuild();
         })); save.setPivot(Pivot.LowerRight); save.setPosition(672, 590, false); save.setSize(160, 30, false); dialog.addChild(save);
         blocker.addChild(dialog); panel.addChild(blocker);
+    }
+
+    private String currencyLabel(String code) {
+        return code.isBlank() ? t.get("tc.shop.editor.currency.inherit", player) : code;
     }
 
     private void collectEditorFields(Map<String, UITextField> fields, Map<String, Object> values, String[] keys, int index, Consumer<Map<String, Object>> done) {
@@ -2535,6 +2574,12 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
     }
 
     /** Rebuild only an overlay whose displayed stock belongs to the completed scope. */
+    public void refreshTrader(Trader current) {
+        if (trader == null || current == null || trader.npcId() != current.npcId()) return;
+        trader = current;
+        rebuild();
+    }
+
     public void refreshAfterTrade(String scope) {
         if (matchesCommerceScope(scope)) refreshCommerce();
     }

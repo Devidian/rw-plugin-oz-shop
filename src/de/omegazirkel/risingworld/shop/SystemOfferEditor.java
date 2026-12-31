@@ -142,13 +142,13 @@ public final class SystemOfferEditor {
         offer.put("stockMode", "HYBRID");
         offer.put("drainPercent", 50);
         offer.put("drainMax", 5);
-        offer.put("restockMax", 2);
+        offer.put("restockMax", 1);
         offer.put("basePrice", 10);
         offer.put("minPriceMultiplier", 0.25d);
         offer.put("maxPriceMultiplier", 4);
         offer.put("spreadPercent", 25);
-        offer.put("perPlayerDailySellLimit", 1000);
-        offer.put("globalDailySellLimit", 10000);
+        offer.put("perPlayerDailySellLimit", 0);
+        offer.put("globalDailySellLimit", 0);
         return offer;
     }
 
@@ -212,6 +212,22 @@ public final class SystemOfferEditor {
         return false;
     }
 
+    /** Read the assignment before the runtime resolves inherited currencies. */
+    public java.util.Optional<String> assignedCurrency(String targetName, String offerId) {
+        Path target = editableFile(targetName);
+        if (target == null || offerId == null) return java.util.Optional.empty();
+        try {
+            for (var row : SystemOfferFile.readObjects(target)) {
+                if (offerId.equalsIgnoreCase(String.valueOf(row.get("id")))) {
+                    return java.util.Optional.of(row.get("currency") instanceof String code ? code.trim() : "");
+                }
+            }
+        } catch (IOException | IllegalArgumentException ex) {
+            Shop.logger().warn("Could not read the offer currency: " + ex.getMessage());
+        }
+        return java.util.Optional.empty();
+    }
+
     public boolean update(String targetName, String offerId, Map<String, Object> values) {
         if (targetName != null && targetName.startsWith("faction.") && values != null && values.keySet().stream()
                 .anyMatch(key -> java.util.Set.of("stock", "targetStock", "stockMode", "drainRate",
@@ -254,7 +270,14 @@ public final class SystemOfferEditor {
         try {
             List<Map<String, Object>> offers = new ArrayList<>(SystemOfferFile.readObjects(target));
             for (int i = 0; i < offers.size(); i++) if (offerId.equalsIgnoreCase(String.valueOf(offers.get(i).get("id")))) {
-                if (remove) offers.remove(i); else { offers.get(i).putAll(values); offers.get(i).put("isEnabled", Boolean.TRUE); }
+                if (remove) {
+                    offers.remove(i);
+                } else {
+                    var row = offers.get(i);
+                    row.putAll(values);
+                    if ("".equals(values.get("currency"))) row.remove("currency");
+                    row.put("isEnabled", Boolean.TRUE);
+                }
                 SystemOfferFile.writeObjects(target, offers); return true;
             }
         } catch (IOException | IllegalArgumentException ex) { Shop.logger().error("Could not edit system offer: " + ex.getMessage()); }

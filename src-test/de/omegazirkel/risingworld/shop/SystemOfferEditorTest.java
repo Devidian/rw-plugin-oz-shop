@@ -10,6 +10,38 @@ import java.util.Map;
 import org.junit.Test;
 
 public class SystemOfferEditorTest {
+    @Test public void newHybridOffersRestockOneAndHaveNoDailyLimits() {
+        var offer = SystemOfferEditor.defaultOffer("egg", 3);
+        assertEquals("HYBRID", offer.get("stockMode"));
+        assertEquals(1, offer.get("restockMax"));
+        assertEquals(0, offer.get("perPlayerDailySellLimit"));
+        assertEquals(0, offer.get("globalDailySellLimit"));
+    }
+
+    @Test
+    public void explicitCurrencyCanReturnToInheritanceWithoutChangingStockOrLegacyFields() throws Exception {
+        Path directory = Files.createTempDirectory("offer-currency");
+        Path file = directory.resolve("trader.json");
+        try {
+            var editor = new SystemOfferEditor(directory);
+            SystemOfferFile.writeObjects(file, List.of(Map.of("id", "stone.0", "stock", 17L,
+                    "isEnabled", true, "buyEnabled", false, "price", 9L)));
+            assertEquals("", editor.assignedCurrency("trader.json", "stone.0").orElseThrow());
+            assertTrue(editor.update("trader.json", "stone.0", Map.of("currency", "OZC")));
+            assertEquals("OZC", editor.assignedCurrency("trader.json", "stone.0").orElseThrow());
+            assertTrue(editor.update("trader.json", "stone.0", Map.of("currency", "")));
+            var row = SystemOfferFile.readObjects(file).getFirst();
+            assertFalse(row.containsKey("currency"));
+            assertEquals(17L, ((Number) row.get("stock")).longValue());
+            assertEquals(false, row.get("buyEnabled"));
+            assertEquals(9L, ((Number) row.get("price")).longValue());
+            assertTrue(editor.assignedCurrency("trader.json", "missing").isEmpty());
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
+
     @Test
     public void factionFileNameIsAsciiSafeForLocalizedTraderNames() throws Exception {
         Path directory = Files.createTempDirectory("faction-trader-umlaut");

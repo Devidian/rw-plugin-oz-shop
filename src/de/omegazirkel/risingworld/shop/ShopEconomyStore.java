@@ -54,7 +54,11 @@ public class ShopEconomyStore {
     }
 
     /** A committed, scope-wide stock reconciliation suitable for an operator report. */
-    public record ScopeTickResult(String scope, List<OfferTick> changes, long completedAt) {
+    public record ScopeTickResult(String scope, List<OfferTick> changes, long completedAt, int failedOffers) {
+        public ScopeTickResult(String scope, List<OfferTick> changes, long completedAt) {
+            this(scope, changes, completedAt, 0);
+        }
+
         public boolean changed() { return changes != null && !changes.isEmpty(); }
     }
 
@@ -440,6 +444,21 @@ public class ShopEconomyStore {
                     + ": " + ex.getMessage());
         }
         return new EconomyState(offer.getDefaultStock(), offer.getDefaultTargetStock(), offer.getDefaultStockLimit(),
+                offer.getDefaultDrainRate(), offer.getDefaultRefillRate());
+    }
+
+    /** Remote reads must never initialize stock, advance the clock or write trade statistics. */
+    public EconomyState inspectTraderState(Trader trader, ShopOffer offer) throws SQLException {
+        long stock = trader.factionId() > 0 ? 0L : offer.getDefaultStock();
+        try (var query = connection.prepareStatement(
+                "SELECT stock FROM shop_offer_economy_state WHERE scope = ? AND offer_id = ?")) {
+            query.setString(1, trader.economyScope());
+            query.setString(2, offer.getId());
+            try (var rows = query.executeQuery()) {
+                if (rows.next()) stock = rows.getLong(1);
+            }
+        }
+        return new EconomyState(stock, offer.getDefaultTargetStock(), offer.getDefaultStockLimit(),
                 offer.getDefaultDrainRate(), offer.getDefaultRefillRate());
     }
 

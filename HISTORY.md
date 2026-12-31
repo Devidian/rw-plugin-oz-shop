@@ -4,7 +4,15 @@
 
 ## Unreleased
 
+## [0.17.0] - 2026-12-31
+
+Add ingredient base-price lookup by source file. New custom hybrid offers restock one unit per tick with both daily limits set to zero. Preserve existing garment colors when changing outfits.
+
+Fixed missing final item and object variants such as rainbow egg (egg.3) in the online editor. An unknown variant in one file no longer blocks the trader overview.
+
 Systemshop and NPC trader offers use item sockets with Buy/Sell mode, Show all, scoped stock and merchant price tooltips.
+
+Optional Manager administration for existing traders, stock, clothing, custom offer files and manual economic cycles. Disabled by default. Requires compatible OZ Tools GameConnector document requests.
 
 ## [0.16.0] - 2026-12-26
 

@@ -80,7 +80,7 @@ public final class SystemOfferFile {
     }
 
     /** Resolves Dev offer files from the server that actually receives uploads. */
-    static Path offerFile(Shop plugin, String fileName) {
+    public static Path offerFile(Shop plugin, String fileName) {
         Path runtimeRoot = Paths.get(plugin.getPath() != null ? plugin.getPath() : ".").toAbsolutePath().normalize();
         Path root = developmentRoot(runtimeRoot);
         return root.resolve(fileName).normalize();
@@ -130,7 +130,7 @@ public final class SystemOfferFile {
         else json.append('"').append(escape(String.valueOf(value))).append('"');
     }
 
-    private static List<ShopOffer> parseOffers(String json, String systemShopCurrency) {
+    static List<ShopOffer> parseOffers(String json, String systemShopCurrency) {
         List<Map<String, Object>> objects = new JsonObjects(json, false).parseArray();
         List<ShopOffer> offers = new ArrayList<>();
         String centralCurrency = systemShopCurrency == null ? "" : systemShopCurrency.trim().toUpperCase();
@@ -224,8 +224,7 @@ public final class SystemOfferFile {
                             resolvedDefinitions);
                     continue;
                 }
-                int variations = Math.max(1, definition.variations);
-                for (int variantIndex = 0; variantIndex < variations; variantIndex++) {
+                for (int variantIndex : itemVariants(definition)) {
                     Variant variant = definition.getVariant(variantIndex);
                     if (!exportedOffers.add(offerKey(definition.name, variantIndex))) {
                         continue;
@@ -295,7 +294,7 @@ public final class SystemOfferFile {
         return relatedItem != null && relatedItem.equalsIgnoreCase(itemName);
     }
 
-    private static DefinitionExport[] resolveDefinitionExports(String itemName) {
+    static DefinitionExport[] resolveDefinitionExports(String itemName) {
         if (itemName == null || itemName.isBlank()) {
             return new DefinitionExport[0];
         }
@@ -357,7 +356,7 @@ public final class SystemOfferFile {
         return new DefinitionExport[0];
     }
 
-    private static int[] constructionItemVariants(ConstructionDefinition definition, String itemName,
+    static int[] constructionItemVariants(ConstructionDefinition definition, String itemName,
             Recipe[] recipes) {
         Set<Integer> variants = new HashSet<>();
         if (definition.supportedtextures != null) {
@@ -438,11 +437,29 @@ public final class SystemOfferFile {
         return (itemName == null ? "" : itemName.toLowerCase(Locale.ROOT)) + "." + itemVariant;
     }
 
-    private record DefinitionExport(String name, int variations, int[] explicitItemVariants, String definitionType, int id, int objectId,
+    // The base variant is zero. Game definitions can list additional IDs up to and
+    // including variations (egg has variations=3 and IDs 0, 1, 2, 3).
+    static int[] variantIds(int maximum, java.util.stream.IntStream explicit) {
+        int[] ids = explicit.filter(id -> id > 0).distinct().sorted().toArray();
+        if (ids.length == 0) return java.util.stream.IntStream.rangeClosed(0, Math.max(0, maximum)).toArray();
+        return java.util.stream.IntStream.concat(java.util.stream.IntStream.of(0), java.util.Arrays.stream(ids)).toArray();
+    }
+
+    static int[] itemVariants(ItemDefinition item) {
+        return variantIds(item.variations, item.variants == null ? java.util.stream.IntStream.empty()
+                : java.util.Arrays.stream(item.variants).filter(java.util.Objects::nonNull).mapToInt(v -> v.variant));
+    }
+
+    static int[] objectVariants(ObjectDefinition object) {
+        return variantIds(object.variations, object.variants == null ? java.util.stream.IntStream.empty()
+                : java.util.Arrays.stream(object.variants).filter(java.util.Objects::nonNull).mapToInt(v -> v.variant));
+    }
+
+    record DefinitionExport(String name, int variations, int[] explicitItemVariants, String definitionType, int id, int objectId,
             Object source) {
         static DefinitionExport object(ObjectDefinition definition) {
             int id = Short.toUnsignedInt(definition.id);
-            return new DefinitionExport(definition.name, definition.variations, null, "object", id,
+            return new DefinitionExport(definition.name, definition.variations, objectVariants(definition), "object", id,
                     id, definition);
         }
 

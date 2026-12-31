@@ -37,6 +37,7 @@ public class PluginSettings {
     public String economyReportRecipients = "";
     public boolean exposeShopZones = true;
     public boolean exposeShopTraders = true;
+    public volatile boolean onlineTraderManagement;
     private Path settingsFile;
 
     private static OZLogger logger() {
@@ -63,6 +64,7 @@ public class PluginSettings {
     }
 
     public void initSettings(String filePath) {
+        onlineTraderManagement = false;
         settingsFile = Paths.get(filePath);
         Path defaultSettingsFile = settingsFile.resolveSibling("settings.default.json");
         try {
@@ -102,6 +104,7 @@ public class PluginSettings {
                     defaults.getProperty("economyReportRecipients", "")).trim();
             exposeShopZones = settings.getProperty("exposeShopZones",
                     defaults.getProperty("exposeShopZones", "true")).contentEquals("true");
+            onlineTraderManagement = "true".equals(settings.getProperty("onlineTraderManagement", "false"));
             exposeShopTraders = settings.getProperty("exposeShopTraders",
                     defaults.getProperty("exposeShopTraders", "true")).contentEquals("true");
 
@@ -113,9 +116,19 @@ public class PluginSettings {
             logger().info("Dynamic economy is " + (dynamicEconomyEnabled ? "enabled" : "disabled"));
             logger().info("System shop is " + (systemShopEnabled ? "enabled" : "disabled"));
             logger().info("Plugin shop is " + (pluginShopEnabled ? "enabled" : "disabled"));
-        } catch (IOException ex) {
-            logger().error("IOException on initSettings: " + ex.getMessage());
-            ex.printStackTrace();
+        } catch (IOException | NumberFormatException ex) {
+            onlineTraderManagement = false;
+            logger().error("Failed to load settings: " + ex.getMessage());
+        }
+    }
+
+    /** Recheck the persisted opt-in before accepting a request, including requests queued before a file change. */
+    public boolean onlineTraderManagementAllowed() {
+        if (!onlineTraderManagement || settingsFile == null) return false;
+        try {
+            return "true".equals(JsonSettingsFile.loadFlat(settingsFile).get("onlineTraderManagement"));
+        } catch (IOException | RuntimeException ex) {
+            return false;
         }
     }
 
@@ -166,6 +179,9 @@ public class PluginSettings {
                 entry("exposeShopZones", "Expose shop zones",
                         "Allows bridge/native route layers to expose SQLite shop-zone metadata.",
                         exposeShopZones, "true", AdminSettingsType.BOOLEAN),
+                entry("onlineTraderManagement", "Online Trader Management",
+                        "Allows server administrators to manage traders in Manager.",
+                        onlineTraderManagement, "false", AdminSettingsType.BOOLEAN),
                 entry("exposeShopTraders", "Expose shop traders",
                         "Allows authenticated Manager bridges to read trader locations, balances and offers.",
                         exposeShopTraders, "true", AdminSettingsType.BOOLEAN));

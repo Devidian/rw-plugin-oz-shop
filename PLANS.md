@@ -1,5 +1,11 @@
 # PLANS.md
 
+- [x] Index ingredient prices by source and apply native default garment variants.
+- [ ] Verify a multi-slot replacement and a recipe price comparison on Development.
+
+- [x] Share game variant IDs between online validation and selection. Isolate trader overview counts from offer validation.
+- [ ] Verify Johanna in Manager after reload. Select egg.3, validate the unchanged file and check that egg.4 is rejected without saving.
+
 - [x] Add mode-based item browsing and shared offer sockets to the Systemshop and NPC trader overlays.
 - [ ] Verify Buy, Sell, Show all, search, tooltips and live stock updates with two open trader overlays on Development.
 
@@ -11,6 +17,7 @@
 
 Planning is stored in repository-local docs.
 
+- Online trader management: [docs/active/online-traders.md](docs/active/online-traders.md)
 - Active implementation tasks: [docs/active/](docs/active/)
 - Faction traders: [docs/active/faction-traders.md](docs/active/faction-traders.md)
 - Ingame offer editor: [docs/active/ingame-offer-editor.md](docs/active/ingame-offer-editor.md)
