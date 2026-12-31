@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+## [0.17.2] - 2026-12-31
+
+- Fixed shop cards and tooltips showing the wrong price for low stock. They now use the rounded price for each trading direction.
+
 ## [0.17.1] - 2026-12-31
 
 - Fixed profitable resale loops in system shops and NPC trades. Buybacks now use the resulting stock level and round payouts down. Zero-payout sales are blocked before item removal.

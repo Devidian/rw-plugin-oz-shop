@@ -1,6 +1,5 @@
 package de.omegazirkel.risingworld.shop.ui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -429,6 +428,11 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         BUY,
         SELL;
 
+        long packagePrice(ShopOffer pricedOffer) {
+            // Actions are player-facing, offer prices are merchant-facing.
+            return this == BUY ? pricedOffer.getSellPrice() : pricedOffer.getBuyPrice();
+        }
+
         boolean showsSystemOffer(boolean showAll, ShopOffer offer, ShopEconomyStore.EconomyState stock,
                 java.util.function.BooleanSupplier owned) {
             if (!offer.isSystemOffer() || !offer.isEnabled()) return false;
@@ -675,8 +679,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         boolean selected = selectedSystemOffer != null && offer.getId().equalsIgnoreCase(selectedSystemOffer.getId());
         ShopOffer pricedOffer = trader == null ? plugin.dynamicEconomyOffer(player, displayOffer, 1)
                 : plugin.dynamicTraderOffer(trader, displayOffer, 1);
-        String buyPrice = offerUnitPrice(pricedOffer, OfferAction.BUY);
-        String sellPrice = offerUnitPrice(pricedOffer, OfferAction.SELL);
+        String buyPrice = cardPrice(pricedOffer, OfferAction.BUY);
+        String sellPrice = cardPrice(pricedOffer, OfferAction.SELL);
 
         OZUIElement card = new OZUIElement();
         card.setPivot(Pivot.UpperLeft);
@@ -1299,36 +1303,11 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         }
     }
 
-    private String offerUnitPrice(ShopOffer pricedOffer, OfferAction action) {
+    private String cardPrice(ShopOffer pricedOffer, OfferAction action) {
         boolean supported = action == OfferAction.BUY ? pricedOffer.canPlayerBuyFromSystem()
                 : pricedOffer.canPlayerSellToSystem();
         if (!supported) return t.get("tc.shop.ui.trading.price.unavailable", player);
-        return formatUnitAmount(Math.max(0.0d, systemUnitPrice(pricedOffer, action))) + " "
-                + currencyIdentifier(pricedOffer);
-    }
-
-    private static double systemUnitPrice(ShopOffer pricedOffer, OfferAction action) {
-        double spread = Math.max(1.0d, pricedOffer.getSpreadPercent()) / 100.0d;
-        double factor = action == OfferAction.SELL
-                ? Math.max(0.0d, 1.0d - (spread / 2.0d))
-                : 1.0d + (spread / 2.0d);
-        return pricedOffer.getBasePrice() * factor;
-    }
-
-    private String formatUnitAmount(double amount) {
-        NumberFormat format = NumberFormat.getNumberInstance(playerLocale());
-        format.setMinimumFractionDigits(3);
-        format.setMaximumFractionDigits(3);
-        format.setGroupingUsed(false);
-        return format.format(amount);
-    }
-
-    private Locale playerLocale() {
-        String language = de.omegazirkel.risingworld.OZTools.getPlayerLanguage(player);
-        if (language == null || language.isBlank()) {
-            return Locale.ROOT;
-        }
-        return Locale.forLanguageTag(language.trim().replace('_', '-'));
+        return action.packagePrice(pricedOffer) + " " + currencyIdentifier(pricedOffer);
     }
 
     private String currencyIdentifier(ShopOffer offer) {
