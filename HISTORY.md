@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+## [0.17.1] - 2026-12-31
+
+- Fixed profitable resale loops in system shops and NPC trades. Buybacks now use the resulting stock level and round payouts down. Zero-payout sales are blocked before item removal.
+
 ## [0.17.0] - 2026-12-31
 
 Add ingredient base-price lookup by source file. New custom hybrid offers restock one unit per tick with both daily limits set to zero. Preserve existing garment colors when changing outfits.

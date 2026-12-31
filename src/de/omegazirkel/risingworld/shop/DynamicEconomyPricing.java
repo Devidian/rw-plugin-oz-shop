@@ -29,7 +29,7 @@ public final class DynamicEconomyPricing {
         double sellPriceTotal = 0.0d;
         double unitPriceTotal = 0.0d;
         for (long i = 0L; i < effectiveAmount; i++) {
-            long buyStock = saturatedAdd(startingStock, i);
+            long buyStock = saturatedAdd(startingStock, i + 1L);
             // A player sale raises stock one item at a time. Price every item at
             // that resulting stock level; multiplying the starting multiplier by
             // an additional stock ratio made bulk buybacks fall off too quickly.
@@ -40,7 +40,7 @@ public final class DynamicEconomyPricing {
             long saleStock = startingStock > i ? startingStock - i : 0L;
             sellPriceTotal += basePrice * stockPriceMultiplier(offer, saleStock, targetStock, stockLimit) * sellFactor;
         }
-        return new Prices(ceilPrice(buyPriceTotal), ceilPrice(sellPriceTotal), unitPriceTotal / effectiveAmount);
+        return new Prices(floorPrice(buyPriceTotal), ceilPrice(sellPriceTotal), unitPriceTotal / effectiveAmount);
     }
 
     private static double stockPriceMultiplier(ShopOffer offer, long stock, long targetStock, long stockLimit) {

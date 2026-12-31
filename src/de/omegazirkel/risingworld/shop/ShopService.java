@@ -963,7 +963,8 @@ public class ShopService {
             this.candidates = List.copyOf(candidates);
             this.payout = payout;
             this.amount = amount;
-            this.message = message == null ? "" : message;
+            this.message = payout <= 0L && !selections.isEmpty() && (message == null || message.isBlank())
+                    ? "Sale payout must be positive." : (message == null ? "" : message);
         }
 
         public static SellQuote invalid(String message) { return new SellQuote(List.of(), List.of(), 0L, 0, message, ""); }
@@ -985,7 +986,7 @@ public class ShopService {
         }
         public int amount() { return amount; }
         public String message() { return message; }
-        public boolean sellable() { return !selections.isEmpty() && amount > 0; }
+        public boolean sellable() { return !selections.isEmpty() && amount > 0 && payout > 0L; }
         public boolean requiresConditionConfirmation() {
             return selections.stream().anyMatch(selection -> selection.maxDurability() > 0
                     || !"Normal".equals(selection.modifier()));
