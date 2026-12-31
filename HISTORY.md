@@ -4,8 +4,9 @@
 
 ## Unreleased
 
-- Remember Show all per player across merchants and display the setting in Saved Data.
-- Position traders through the shared OZ Tools overlay. Restore saved positions and rotations on startup and NPC spawn.
+## [0.18.0] - 2026-12-31
+
+Shop remembers “Show all” across merchants. Check your preference under Saved Data. Merchant managers can preview a new position and rotation before saving. Requires OZ Tools 0.47.0.
 
 ## [0.17.2] - 2026-12-31
 

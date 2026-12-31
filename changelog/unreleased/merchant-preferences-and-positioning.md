@@ -1,2 +1,0 @@
-- Remember Show all across merchants and show the preference in Saved Data. Authorized managers can preview, reset and save merchant transforms with the shared Tools editor.
-- Widen Show all to fit both German labels.
