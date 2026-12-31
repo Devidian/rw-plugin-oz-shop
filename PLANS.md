@@ -1,5 +1,15 @@
 # PLANS.md
 
+## Trader positioning and offer visibility
+
+Shop stores Show all per player and the last confirmed transform per trader in the world database. OZ Tools owns positioning sessions and locks. Install the matching Tools build first. The additive table preserves existing traders. Roll back by restoring both plugin builds together after cancelling active edits. The previous Shop build ignores the new table.
+
+- [x] Restore Show all across merchants and expose it in Saved Data.
+- [x] Recheck trader management rights, persist only successful saves and restore on startup and NPC spawn.
+- [x] Test SQLite migration, failed writes, deletion and player isolation. Check the Shop build and API calls.
+- [x] User accepted Show all persistence and the positioning interface.
+- [x] User accepted the wider German label and cursor release after positioning.
+
 - [x] Index ingredient prices by source and apply native default garment variants.
 - [ ] Verify a multi-slot replacement and a recipe price comparison on Development.
 

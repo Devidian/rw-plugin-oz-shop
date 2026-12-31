@@ -42,6 +42,11 @@ public class ShopPlayerPluginData extends PlayerPluginData {
                         cell(t().get("tc.data.shop.layout", uiPlayer), 38f),
                         cell(ShopPlayerPreferences.LAYOUT_KEY, 42f),
                         cell(ShopPlayerPreferences.layout(uiPlayer), 20f)))));
+                boolean showAll = ShopPlayerPreferences.showAllSystemOffers(uiPlayer.getDbID());
+                table.addRow(new TableRow(new ArrayList<>(Arrays.asList(
+                        cell(t().get("tc.shop.ui.trading.all", uiPlayer), 38f),
+                        cell(ShopPlayerPreferences.SHOW_ALL_KEY, 42f),
+                        cell(t().get(showAll ? "tc.data.shop.enabled" : "tc.data.shop.disabled", uiPlayer), 20f)))));
                 flexWrapper.addChild(table.getRoot());
             }
 

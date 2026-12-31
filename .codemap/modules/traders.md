@@ -14,6 +14,8 @@ Manage system offer files, trader state, dynamic economy, zones and export route
 - [TraderMapProvider](../../src/de/omegazirkel/risingworld/shop/TraderMapProvider.java) supplies live trader locations via the optional Tools MapLayers bridge.
 
 - [`TraderService`](../../src/de/omegazirkel/risingworld/shop/TraderService.java) — trader management.
+- [`TraderPositioning`](../../src/de/omegazirkel/risingworld/shop/TraderPositioning.java) checks management rights and uses the shared OZ Tools NPC overlay. TraderService stores confirmed transforms by NPC ID and restores them on startup and spawn. [SQLite tests](../../src-test/de/omegazirkel/risingworld/shop/TraderServiceFactionMigrationTest.java).
+- [`ShopPlayerPreferences`](../../src/de/omegazirkel/risingworld/shop/ShopPlayerPreferences.java) stores Show all across merchants in the world database. [Player isolation test](../../src-test/de/omegazirkel/risingworld/shop/ShopPlayerPreferencesTest.java).
 - [`TraderAppearance`](../../src/de/omegazirkel/risingworld/shop/TraderAppearance.java) — generated visual attributes, clothing application and appearance checks. [Seeded tests](../../src-test/de/omegazirkel/risingworld/shop/TraderAppearanceTest.java) characterize selection.
 - [`ShopEconomyStore`](../../src/de/omegazirkel/risingworld/shop/ShopEconomyStore.java) — economy persistence.
 - [`SystemOfferFile`](../../src/de/omegazirkel/risingworld/shop/SystemOfferFile.java) — system offer input. The local [flat object parser](../../src/de/omegazirkel/risingworld/shop/JsonObjects.java) retains the established zone and offer formats. [Compatibility tests](../../src-test/de/omegazirkel/risingworld/shop/JsonObjectsCompatibilityTest.java) cover their distinct rules.

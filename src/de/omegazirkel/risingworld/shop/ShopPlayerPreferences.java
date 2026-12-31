@@ -6,6 +6,7 @@ import net.risingworld.api.objects.Player;
 
 public final class ShopPlayerPreferences {
     public static final String LAYOUT_KEY = "oz.shop.layout";
+    public static final String SHOW_ALL_KEY = "oz.shop.show-all.enabled";
     public static final String LAYOUT_CARD = "CARD";
     public static final String LAYOUT_LIST = "LIST";
     public static final String PLUGIN_PURCHASE_CONFIRMATION_KEY = "oz.shop.plugin-purchase-confirmation.enabled";
@@ -39,6 +40,14 @@ public final class ShopPlayerPreferences {
         String normalizedValue = LAYOUT_LIST.equals(value) ? LAYOUT_LIST : LAYOUT_CARD;
         player.setAttribute(LAYOUT_KEY, normalizedValue);
         Shop.ps.setString(player.getDbID(), LAYOUT_KEY, normalizedValue);
+    }
+
+    public static boolean showAllSystemOffers(int playerId) {
+        return Shop.ps.getBoolean(playerId, SHOW_ALL_KEY).orElse(false);
+    }
+
+    public static void setShowAllSystemOffers(int playerId, boolean value) {
+        Shop.ps.setBoolean(playerId, SHOW_ALL_KEY, value);
     }
 
     public static boolean shortcutVisible(Player player) {

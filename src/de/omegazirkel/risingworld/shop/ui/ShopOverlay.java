@@ -139,6 +139,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         this.plugin = plugin;
         this.player = player;
         this.trader = trader;
+        this.showAllSystemOffers = ShopPlayerPreferences.showAllSystemOffers(player.getDbID());
         this.walletBridge = new WalletBridge(plugin);
         this.t = I18n.getInstance(plugin);
         setPivot(Pivot.UpperLeft);
@@ -615,7 +616,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
         UITextField searchField = textField(systemOfferFilter);
         searchField.setPivot(Pivot.UpperLeft);
         searchField.setPosition(84, 8, false);
-        searchField.setSize(240, 30, false);
+        searchField.setSize(214, 30, false);
         searchField.setMaxCharacters(80);
         body.addChild(searchField);
 
@@ -626,7 +627,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             });
         });
         apply.setPivot(Pivot.UpperLeft);
-        apply.setPosition(336, 8, false);
+        apply.setPosition(310, 8, false);
         apply.setSize(92, 30, false);
         body.addChild(apply);
 
@@ -636,7 +637,7 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             refreshSystemOfferList();
         });
         clear.setPivot(Pivot.UpperLeft);
-        clear.setPosition(440, 8, false);
+        clear.setPosition(414, 8, false);
         clear.setSize(92, 30, false);
         body.addChild(clear);
 
@@ -645,18 +646,19 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
             rebuild();
         });
         mode.setPivot(Pivot.UpperLeft);
-        mode.setPosition(544, 8, false);
+        mode.setPosition(518, 8, false);
         mode.setSize(148, 30, false);
         body.addChild(mode);
 
         AdvancedButton showAll = AdvancedButtonFactory.defaultButton(
                 t.get(showAllSystemOffers ? "tc.shop.ui.trading.all.active" : "tc.shop.ui.trading.all", player), event -> {
+                    ShopPlayerPreferences.setShowAllSystemOffers(player.getDbID(), !showAllSystemOffers);
                     showAllSystemOffers = !showAllSystemOffers;
                     rebuild();
                 });
         showAll.setPivot(Pivot.UpperLeft);
-        showAll.setPosition(702, 8, false);
-        showAll.setSize(98, 30, false);
+        showAll.setPosition(676, 8, false);
+        showAll.setSize(124, 30, false);
         if (showAllSystemOffers) {
             showAll.setBackgroundColor(ShopTheme.color("shop.inventoryFilterActive", 0x1E6628F4));
         }
@@ -2122,6 +2124,8 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 .replace("PH_BALANCE", traderBalanceLabel(trader)));
         addCurrencyButton(null, 486, 122);
         if (!plugin.canManageTrader(player, trader)) return;
+        body.addChild(zoneButton(t.get("tc.shop.trader.ui.position", player), 486, 310, 250,
+                event -> openTraderPositioning()));
         addZoneLabel(18, 96, t.get("tc.shop.trader.ui.name", player));
         UITextField nameField = textField(trader.name());
         nameField.setPivot(Pivot.UpperLeft); nameField.setPosition(18, 122, false); nameField.setSize(320, 30, false);
@@ -2156,6 +2160,18 @@ public class ShopOverlay extends BasePluginOverlayWithTabs {
                 event -> confirmTraderDissolve(trader));
         if (dissolve instanceof AdvancedButton dissolveButton) styleResetButton(dissolveButton);
         body.addChild(dissolve);
+    }
+
+    private void openTraderPositioning() {
+        Trader target = trader;
+        if (player.getAttribute("oz.shop.ui.overlay") != this || !plugin.canManageTrader(player, target)) return;
+        close();
+        OZTools.runAfterModalClose(player, () -> {
+            if (player.hasAttribute("oz.shop.ui.overlay")) return;
+            if (!plugin.positionTrader(player, target)) {
+                player.sendTextMessage(c.warning + t.get("tc.shop.trader.ui.positionUnavailable", player));
+            }
+        });
     }
 
     private void confirmTraderDissolve(Trader target) {

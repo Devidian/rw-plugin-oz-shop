@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Remember Show all per player across merchants and display the setting in Saved Data.
+- Position traders through the shared OZ Tools overlay. Restore saved positions and rotations on startup and NPC spawn.
+
 ## [0.17.2] - 2026-12-31
 
 - Fixed shop cards and tooltips showing the wrong price for low stock. They now use the rounded price for each trading direction.

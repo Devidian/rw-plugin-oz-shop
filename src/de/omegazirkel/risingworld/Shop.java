@@ -7,6 +7,7 @@ import de.omegazirkel.risingworld.tools.FileChangeListener;
 import de.omegazirkel.risingworld.tools.OZLogger;
 import net.risingworld.api.events.EventMethod;
 import net.risingworld.api.events.Listener;
+import net.risingworld.api.events.npc.NpcSpawnEvent;
 import net.risingworld.api.events.player.PlayerCommandEvent;
 import net.risingworld.api.events.player.PlayerDisconnectEvent;
 import net.risingworld.api.events.player.PlayerSpawnEvent;
@@ -39,6 +40,8 @@ public final class Shop extends ShopRuntime implements Listener, FileChangeListe
 
     @Override @EventMethod
     public void onPlayerSpawnEvent(PlayerSpawnEvent event) { super.onPlayerSpawnEvent(event); }
+    @Override @EventMethod
+    public void onNpcSpawnEvent(NpcSpawnEvent event) { super.onNpcSpawnEvent(event); }
     @Override @EventMethod
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) { super.onPlayerDisconnectEvent(event); }
     @Override @EventMethod

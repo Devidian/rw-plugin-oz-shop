@@ -20,7 +20,9 @@
       "desc": "Here you can view stored player data for PH_PLUGIN_NAME.",
       "empty": "No stored player data is available for this plugin yet.",
       "shop": {
-        "layout": "Shop offer layout"
+        "layout": "Shop offer layout",
+        "enabled": "Enabled",
+        "disabled": "Disabled"
       },
       "title": "Saved Data for PH_PLUGIN_NAME"
     },
@@ -385,6 +387,8 @@
             "title": "Trader settings"
           },
           "random_outfit": "Random outfit",
+          "position": "Position trader",
+          "positionUnavailable": "This trader is unavailable or already being edited.",
           "copy_clothing": "Copy my clothing",
           "subtitle": "This trader\u0027s offers and balance.",
           "faction": {

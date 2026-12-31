@@ -13,6 +13,8 @@ import de.omegazirkel.risingworld.Shop;
 import net.risingworld.api.objects.Npc;
 import net.risingworld.api.objects.Player;
 import net.risingworld.api.definitions.Npcs;
+import net.risingworld.api.utils.Quaternion;
+import net.risingworld.api.utils.Vector3d;
 
 /** Trader persistence and NPC invariants; Wallet money movement stays in ShopRuntime. */
 public final class TraderService {
@@ -163,6 +165,59 @@ public final class TraderService {
         }
     }
 
+    /** Only explicit positioning saves write a transform. Ordinary trader updates leave it intact. */
+    public synchronized boolean saveTransform(long npcId, Vector3d position, Quaternion rotation) {
+        if (!Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)
+                || !Float.isFinite(rotation.x) || !Float.isFinite(rotation.y)
+                || !Float.isFinite(rotation.z) || !Float.isFinite(rotation.w)) return false;
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO shop_trader_transforms(npc_id, x, y, z, qx, qy, qz, qw)
+                SELECT npc_id, ?, ?, ?, ?, ?, ?, ? FROM shop_traders WHERE npc_id = ?
+                ON CONFLICT(npc_id) DO UPDATE SET x=excluded.x, y=excluded.y, z=excluded.z,
+                    qx=excluded.qx, qy=excluded.qy, qz=excluded.qz, qw=excluded.qw
+                """)) {
+            if (!connection.getAutoCommit()) return false;
+            statement.setDouble(1, position.x);
+            statement.setDouble(2, position.y);
+            statement.setDouble(3, position.z);
+            statement.setFloat(4, rotation.x);
+            statement.setFloat(5, rotation.y);
+            statement.setFloat(6, rotation.z);
+            statement.setFloat(7, rotation.w);
+            statement.setLong(8, npcId);
+            return statement.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            Shop.logger().error("Could not save trader transform " + npcId + ": " + ex.getMessage());
+            return false;
+        }
+    }
+
+    record Transform(Vector3d position, Quaternion rotation) {}
+
+    synchronized Optional<Transform> transform(long npcId) {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT x, y, z, qx, qy, qz, qw FROM shop_trader_transforms WHERE npc_id = ?
+                """)) {
+            statement.setLong(1, npcId);
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) return Optional.empty();
+                return Optional.of(new Transform(
+                        new Vector3d(row.getDouble("x"), row.getDouble("y"), row.getDouble("z")),
+                        new Quaternion(row.getFloat("qx"), row.getFloat("qy"), row.getFloat("qz"), row.getFloat("qw"))));
+            }
+        } catch (SQLException ex) {
+            Shop.logger().error("Could not load trader transform " + npcId + ": " + ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    public void restoreTransform(Npc npc) {
+        transform(npc.getGlobalID()).ifPresent(saved -> {
+            npc.setPosition(saved.position());
+            npc.setRotation(saved.rotation());
+        });
+    }
+
     public synchronized boolean saveClothing(long npcId, byte[] clothing) {
         try (PreparedStatement statement = connection.prepareStatement("INSERT INTO shop_trader_clothing(npc_id,clothing) VALUES(?,?) ON CONFLICT(npc_id) DO UPDATE SET clothing=excluded.clothing")) {
             statement.setLong(1, npcId); statement.setBytes(2, clothing); return statement.executeUpdate() == 1;
@@ -291,6 +346,19 @@ public final class TraderService {
             if (!hasCurrency) statement.execute("ALTER TABLE shop_traders ADD COLUMN currency_identifier TEXT");
             if (!found) statement.execute("ALTER TABLE shop_traders ADD COLUMN faction_id INTEGER NOT NULL DEFAULT 0");
             statement.execute("CREATE TABLE IF NOT EXISTS shop_trader_clothing (npc_id BIGINT PRIMARY KEY, clothing BLOB NOT NULL)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS shop_trader_transforms (
+                        npc_id BIGINT PRIMARY KEY,
+                        x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL,
+                        qx REAL NOT NULL, qy REAL NOT NULL, qz REAL NOT NULL, qw REAL NOT NULL
+                    )
+                    """);
+            statement.execute("""
+                    CREATE TRIGGER IF NOT EXISTS shop_trader_transform_cleanup
+                    AFTER DELETE ON shop_traders BEGIN
+                        DELETE FROM shop_trader_transforms WHERE npc_id = OLD.npc_id;
+                    END
+                    """);
         } catch (SQLException ex) {
             Shop.logger().error("Could not initialize trader database: " + ex.getMessage());
         }

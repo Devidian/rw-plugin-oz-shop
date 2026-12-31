@@ -20,7 +20,9 @@
       "desc": "Hier kannst du gespeicherte Spielerdaten für PH_PLUGIN_NAME ansehen.",
       "empty": "Für dieses Plugin sind noch keine gespeicherten Spielerdaten verfügbar.",
       "shop": {
-        "layout": "Shop-Angebotslayout"
+        "layout": "Shop-Angebotslayout",
+        "enabled": "Aktiviert",
+        "disabled": "Deaktiviert"
       },
       "title": "Gespeicherte Daten für PH_PLUGIN_NAME"
     },
@@ -385,6 +387,8 @@
             "title": "Händlereinstellungen"
           },
           "random_outfit": "Zufällig einkleiden",
+          "position": "Händler positionieren",
+          "positionUnavailable": "Dieser Händler ist nicht verfügbar oder wird bereits bearbeitet.",
           "copy_clothing": "Meine Kleidung kopieren",
           "subtitle": "Angebote und Kontostand dieses Händlers.",
           "faction": {
@@ -576,8 +580,8 @@
         },
         "trading": {
           "all": {
-            "$value": "Zeige alle",
-            "active": "✓ Zeige alle"
+            "$value": "Alle anzeigen",
+            "active": "✓ Alle anzeigen"
           },
           "mode": "Modus: PH_MODE",
           "price": {

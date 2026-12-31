@@ -1,8 +1,8 @@
 # OZ - Shop
 
-Requires Rising World 0.9.4.5, OZ Tools 0.46.0 and OZ Wallet 0.13.0 for trades. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
+Requires Rising World 0.9.4.5, OZ Tools 0.47.0 and OZ Wallet 0.13.0 for trades. Shop and trader tabs highlight in gold or orange on hover. Buy and sell buttons retain their styling when their state changes.
 
-Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.46.0 or later. Older Tools versions retain the existing appearance.
+Shop cards, controls and balance displays adopt OZ Tools UI themes. Theme colors require OZ Tools 0.47.0 or later. Older Tools versions retain the existing appearance.
 
 **Build baseline:** JDK 25 (`--release 25`) and the bundled Rising World PluginAPI 0.9.4.5 JAR.
 
@@ -25,7 +25,7 @@ Sell condition details display item modifier names in the player's game language
 - synchronous purchase callbacks
 - lightweight `/shop` command for listing and buying offers
 
-`rw-plugin-oz-tools` 0.46.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
+`rw-plugin-oz-tools` 0.47.0 or newer is a hard runtime dependency. `rw-plugin-oz-wallet` is required for functional purchases and system-shop buyback payouts. If Wallet is missing, Shop loads but purchases are disabled and admins receive a warning on spawn.
 
 ## Installation / Update Scope
 
@@ -393,6 +393,10 @@ Admin-added items outside the enabled catalog use stock 0, target 10, limit 100,
 ## Backlog update (2026-10-15)
 
 Trader settings now offer random catalog clothing and a copy of the player's worn clothing. Selected clothing is stored in an additive SQLite table and restored on plugin reload.
+
+**Show all** defaults to off. Shop remembers the choice per player across the system shop and all traders in this world. View it under **Shop → Saved Data**.
+
+Authorized trader managers can select **Position trader** in Trader settings. Install the matching OZ Tools build with the NPC positioning overlay first. Shop writes the final position and rotation to SQLite only on Save. It restores the saved transform when the plugin starts or the NPC spawns with the same global ID. A missing NPC follows the existing trader dissolution workflow.
 
 ## Optional OZ Map integration
 

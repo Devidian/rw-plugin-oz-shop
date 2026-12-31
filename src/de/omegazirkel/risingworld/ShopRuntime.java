@@ -36,6 +36,7 @@ import de.omegazirkel.risingworld.shop.ShopZone;
 import de.omegazirkel.risingworld.shop.ShopZoneService;
 import de.omegazirkel.risingworld.shop.Trader;
 import de.omegazirkel.risingworld.shop.TraderService;
+import de.omegazirkel.risingworld.shop.TraderPositioning;
 import de.omegazirkel.risingworld.shop.TraderAppearance;
 import de.omegazirkel.risingworld.shop.TraderGeneratorConfig;
 import de.omegazirkel.risingworld.shop.FactionTraderBridge;
@@ -66,6 +67,7 @@ import de.omegazirkel.risingworld.tools.privacy.PlayerErasureService;
 import net.risingworld.api.Plugin;
 import net.risingworld.api.Server;
 import net.risingworld.api.Timer;
+import net.risingworld.api.events.npc.NpcSpawnEvent;
 import net.risingworld.api.events.player.PlayerCommandEvent;
 import net.risingworld.api.events.player.PlayerDisconnectEvent;
 import net.risingworld.api.events.player.PlayerNpcInteractionEvent;
@@ -112,6 +114,7 @@ class ShopRuntime extends Plugin {
         return true;
     }
     private static TraderService traderService;
+    private TraderPositioning positioning;
     private static TraderGeneratorConfig traderGeneratorConfig;
     private static Map<String, Double> completeCatalogBaseUnitPrices = Map.of();
     private static Connection sqliteCon;
@@ -143,6 +146,7 @@ class ShopRuntime extends Plugin {
         zoneService = new ShopZoneService((Shop) this, sqliteCon, s.shopZonesFile);
         economyStore = new ShopEconomyStore(sqliteCon);
         traderService = new TraderService(sqliteCon);
+        positioning = new TraderPositioning((Shop) this, traderService);
         registerWebserverZoneRoute();
         copyDefaultTraderOffers();
         traderGeneratorConfig = loadTraderGeneratorConfig();
@@ -184,6 +188,8 @@ class ShopRuntime extends Plugin {
 
     @Override
     public synchronized void onDisable() {
+        if (positioning != null) positioning.close();
+        positioning = null;
         TraderConnector connector = traderConnector;
         traderConnector = null;
         if (connector != null) {
@@ -389,6 +395,17 @@ class ShopRuntime extends Plugin {
         player.closeAllActiveUIWindows();
         openTraderUI(player, trader);
         event.setCancelled(true);
+    }
+
+    public void onNpcSpawnEvent(NpcSpawnEvent event) {
+        if (event.isCancelled() || positioning == null) return;
+        long id = event.getGlobalID();
+        if (traderService.find(id).isEmpty()) return;
+        executeDelayed(0.1f, () -> {
+            if (positioning == null || positioning.editing(id)) return;
+            Npc npc = World.getNpc(id);
+            if (npc != null && !npc.isDead()) traderService.restoreTransform(npc);
+        });
     }
 
     public ShopOfferRegistrationResult registerOffer(
@@ -624,6 +641,10 @@ class ShopRuntime extends Plugin {
         FactionTraderBridge factions = new FactionTraderBridge(this);
         Integer actorFaction = factions.factionIdFor(player.getDbID());
         return actorFaction != null && actorFaction == trader.factionId() && factions.canManage(player.getDbID());
+    }
+
+    public boolean positionTrader(Player player, Trader trader) {
+        return positioning != null && positioning.open(player, trader);
     }
 
     public String zoneCurrency(Player player) {
@@ -1086,7 +1107,7 @@ class ShopRuntime extends Plugin {
     /** Settles stock and balances before removing Shop ownership of a trader NPC. */
     public ShopPurchaseResult dissolveTrader(Player player, Trader trader, boolean deleteNpc) {
         if (player == null || trader == null || !canManageTrader(player, trader)
-                || traderService == null || economyStore == null) {
+                || positioning == null || economyStore == null || positioning.editing(trader.npcId())) {
             return ShopPurchaseResult.failure(ShopErrorCode.CALLBACK_FAILED, t.get("tc.shop.trader.dissolve.failed", player));
         }
         String failure = dissolveTraderData(trader);
@@ -1105,11 +1126,14 @@ class ShopRuntime extends Plugin {
 
     /** Cleans up only Shop-owned traders whose NPC no longer exists after a plugin reload. */
     private void dissolveMissingTradersAfterEnable() {
-        if (traderService == null || economyStore == null) return;
+        if (positioning == null || economyStore == null) return;
         for (Trader trader : traderService.list()) {
             Npc npc = World.getNpc(trader.npcId());
             if (npc != null && !npc.isDead()) {
-                traderService.applyNpcFlags(npc);
+                if (!positioning.editing(trader.npcId())) {
+                    traderService.applyNpcFlags(npc);
+                    traderService.restoreTransform(npc);
+                }
                 byte[] clothing = traderService.clothing(trader.npcId());
                 if (clothing != null) for (float delay : new float[] { .1f, .5f, 1.0f })
                     executeDelayed(delay, () -> {
@@ -1867,7 +1891,8 @@ class ShopRuntime extends Plugin {
     }
 
     private boolean registerTrader(Player player, Npc npc) {
-        Trader trader = traderService == null ? null : traderService.register(npc, player).orElse(null);
+        Trader trader = positioning == null || positioning.editing(npc.getGlobalID())
+                ? null : traderService.register(npc, player).orElse(null);
         if (trader == null) {
             player.sendTextMessage(c.error + t.get("tc.shop.trader.create.failed", player));
             return false;
